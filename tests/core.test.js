@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { StepDetector, ActiveTimer } from '../public/js/step-detector.js';
 import { SpeedMapper } from '../public/js/speed-mapper.js';
 import { VirtualPacer } from '../public/js/pacer.js';
-import { extractYouTubeId, parseTags } from '../public/js/routes.js';
+import { extractYouTubeId, parseTags, pickNextRandomRoute } from '../public/js/routes.js';
+import { MilestoneTracker, formatReportDuration, formatAvgPace } from '../public/js/run-session.js';
 
 /**
  * Helper: simulate 60Hz accelerometer samples with gravity + sine-wave running impact.
@@ -169,4 +170,57 @@ test('extractYouTubeId and parseTags handle various formats cleanly', () => {
 
   assert.deepEqual(parseTags('海邊, 4K、#晨跑，海邊'), ['海邊', '4K', '晨跑']);
   assert.deepEqual(parseTags(''), []);
+});
+
+test('MilestoneTracker fires 1km reports and goal celebration cleanly', () => {
+  const tracker = new MilestoneTracker(3);
+
+  // Below 1km -> nothing
+  assert.equal(tracker.evaluate(850, 300).milestoneKm, null);
+
+  // Reach 1km in 6 minutes -> 1km progress report
+  const m1 = tracker.evaluate(1020, 360);
+  assert.equal(m1.goalJustReached, false);
+  assert.equal(m1.milestoneKm, 1);
+  assert.equal(m1.report.completedKm, 1);
+  assert.equal(m1.report.durationText, '0小時6分');
+  assert.equal(formatAvgPace(360, 1), '6.0分/公里');
+
+  // Staying at 1.4km does not re-trigger 1km
+  assert.equal(tracker.evaluate(1400, 500).milestoneKm, null);
+
+  // Reach 2km
+  const m2 = tracker.evaluate(2000, 720);
+  assert.equal(m2.milestoneKm, 2);
+  assert.equal(m2.goalJustReached, false);
+
+  // Reach 3km goal -> goal celebration + progress report
+  const m3 = tracker.evaluate(3010, 1080);
+  assert.equal(m3.goalJustReached, true);
+  assert.equal(m3.report.completedKm, 3);
+  assert.equal(formatReportDuration(3720), '1小時2分');
+
+  // Continue past goal to 4km -> normal 1km report, goal does not re-trigger
+  const m4 = tracker.evaluate(4020, 1440);
+  assert.equal(m4.goalJustReached, false);
+  assert.equal(m4.milestoneKm, 4);
+});
+
+test('pickNextRandomRoute prioritizes savedRoutes and avoids current video', () => {
+  const saved = [
+    { id: 's1', videoId: 'AAA11111111' },
+    { id: 's2', videoId: 'BBB22222222' },
+  ];
+  const presets = [
+    { id: 'p1', videoId: 'CCC33333333' },
+    { id: 'p2', videoId: 'DDD44444444' },
+  ];
+
+  // With saved routes, never picks preset and avoids current saved video
+  const nextSaved = pickNextRandomRoute(saved, presets, 'AAA11111111', () => 0);
+  assert.equal(nextSaved.videoId, 'BBB22222222');
+
+  // Without saved routes, falls back to presets and avoids current preset
+  const nextPreset = pickNextRandomRoute([], presets, 'CCC33333333', () => 0);
+  assert.equal(nextPreset.videoId, 'DDD44444444');
 });

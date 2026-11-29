@@ -38,6 +38,7 @@ const elBtnBeat = document.getElementById('btn-phone-beat');
 const elBtnSpmMinus = document.getElementById('btn-phone-spm-minus');
 const elBtnSpmPlus = document.getElementById('btn-phone-spm-plus');
 const elPhoneTargetSpm = document.getElementById('phone-target-spm');
+const elSoundStyleRow = document.getElementById('sound-style-row');
 
 function updateMetronomeUI() {
   elPhoneTargetSpm.textContent = String(metronome.targetSpm);
@@ -180,6 +181,9 @@ async function toggleSensor() {
   if (state.sensorActive) {
     window.removeEventListener('devicemotion', handleDeviceMotion);
     state.sensorActive = false;
+    detector.stepTimestamps = [];
+    detector.lastStepTime = 0;
+    sendTelemetry(Date.now());
     elBtnStart.textContent = '▶ 啟用感測器並開始計步';
     elBtnStart.classList.remove('running');
     elBtnPocket.disabled = true;
@@ -320,6 +324,17 @@ elBtnSpmPlus.addEventListener('click', () => {
   metronome.setTargetSpm(metronome.targetSpm + 5);
   updateMetronomeUI();
   broadcastPacerSync();
+});
+
+elSoundStyleRow.addEventListener('click', (e) => {
+  const btn = e.target.closest('.sound-style-btn');
+  if (!btn) return;
+  const style = btn.dataset.style;
+  metronome.setSoundStyle(style);
+  for (const item of elSoundStyleRow.querySelectorAll('.sound-style-btn')) {
+    item.classList.toggle('active', item === btn);
+  }
+  metronome.playPreview();
 });
 
 updateMetronomeUI();

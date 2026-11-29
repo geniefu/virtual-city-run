@@ -404,7 +404,7 @@
 
     <!-- HERO -->
     <header class="hero">
-      <div class="hero-badge">HOME VIRTUAL RUN · 免安裝完整包</div>
+      <div class="hero-badge">HOME VIRTUAL RUN · v1.1.0 免安裝完整包</div>
       <h1>Virtual City Run <span>居家虛擬城市跑步</span><br />安裝、設定與使用說明書</h1>
       <p>
         不用跑步機、不用買感測器！只要一台 Windows 電腦（接電視或投影更過癮）加上你的手機，
@@ -566,7 +566,7 @@
         <li>若你的電腦有多張網路卡（例如虛擬網卡），請確認「電腦區網 IP」下拉選單選到你家 Wi-Fi 的 IP（通常為 <code>192.168.x.x</code>）。</li>
         <li>用手機相機掃描 QR Code 開啟網頁，若出現憑證提示照上方<strong>圖 2</strong>放行。</li>
         <li>看到右上角顯示綠燈 <strong>「已連線至電視」</strong> 後，按下大顆藍色按鈕 <strong>「▶ 啟用感測器並開始計步」</strong>，iPhone 跳出動作權限視窗時請點<strong>「允許」</strong>。</li>
-        <li>若想要穩定的配速節奏，點開 <strong>「🎵 手機節拍器」</strong>（聲音會直接由手機或藍牙耳機發出，完全不佔電腦負載）。</li>
+        <li>若想要穩定的配速節奏，點開 <strong>「🎵 手機節拍器」</strong>（可自由切換 <strong>🪵 木魚聲</strong> 或 <strong>⏱️ 機械節拍器</strong>，聲音直接由手機或藍牙耳機發出，完全不佔電腦負載）。</li>
         <li>最後點 <strong>「🔒 進入黑屏口袋防誤觸模式」</strong>，螢幕會變全黑省電且防休眠，直接放進運動褲口袋開跑！</li>
       </ol>
 
@@ -620,7 +620,15 @@
     <section id="features" class="card">
       <div class="section-title"><span class="section-num">4</span>跑步畫面、四大圈圈與虛擬領跑員</div>
 
-      <h3>① 跑步中自動切換「四角超大圓圈模式」</h3>
+      <h3>① 起跑 10 秒倒數、目標距離與里程碑報告（v1.1.0 新功能）</h3>
+      <ul>
+        <li><strong>10 秒起跑倒數（附音效＋靜音預播）</strong>：啟用感測器並開始踏步後，畫面中央會先倒數 <strong><code>10 → 9 → ... → 1</code></strong>（每秒提示音，最後 3 秒高音提醒），期間影片會同步<strong>靜音預播</strong>帶入節奏；出現綠色<strong>「開始！」</strong>字卡與起跑音效後，才正式恢復影片聲音並從 0 開始計算步數、距離、時間與領跑員。</li>
+        <li><strong>設定本次跑步目標</strong>：頂部工具列可選擇 <strong><code>🎯 目標：自由 / 3 km / 5 km / 6 km / 10 km</code></strong>；設好目標後，右上角距離圓圈會顯示 <code>km / 目標km</code>。</li>
+        <li><strong>每達 1 km 大字進度報告（10 秒）</strong>：每完成 1 公里，畫面中央自動顯示大字版報告卡 10 秒，包含<strong>「已完成：x km」</strong>、<strong>「進行時間：x小時x分」</strong>與<strong>「平均速率：x.x分/公里」</strong>。</li>
+        <li><strong>達標花火與彩帶慶祝</strong>：達到目標距離時，全螢幕綻放<strong>花火＋彩帶</strong>並顯示<strong>「🎉 恭喜達標！」</strong>字卡，慶祝結束後再顯示本次進度報告；<strong>影片與計步會持續進行不中斷</strong>，除非你停下腳步或在手機點「感測器計步中（點此暫停）」。</li>
+      </ul>
+
+      <h3>② 跑步中自動切換「四角超大圓圈模式」</h3>
       <p>
         只要開始跑步，下方的完整儀表板與頂部工具列會自動隱藏，把整個 4K 街景畫面還給你；同時畫面四個角落會浮現四個高對比超大數字圓圈，站遠遠看電視也一清二楚！<strong>停下來時會自動恢復下方完整儀表板</strong>，且<strong>運動時間只會在跑步時才計時</strong>，停下立即凍結、再開跑無縫接續。
       </p>
@@ -632,7 +640,7 @@
         </figcaption>
       </figure>
 
-      <h3>② 虛擬領跑員距離圖示看懂指南（無負號、一眼辨識）</h3>
+      <h3>③ 虛擬領跑員距離圖示看懂指南（無負號、一眼辨識）</h3>
       <p>
         右下角圓圈不顯示負號，直接用<strong>小人圖示 🏃 的位置與外框顏色</strong>告訴你領跑員在哪裡：
       </p>
@@ -690,7 +698,9 @@
         <li>之後只要點選上方的<strong>標籤篩選按鈕</strong>（如 <code>#海邊</code>、<code>#夜景</code>），就能快速挑出今天想跑的風景；點卡片右上角 <code>✕</code> 可刪除收藏。</li>
       </ol>
       <div class="callout good">
-        <strong>資料安全保存：</strong>你的收藏清單會直接存成程式資料夾內的 <code>data\saved-routes.json</code>，就算使用 <strong>Chrome 無痕視窗</strong> 也不會遺失！
+        <strong>資料安全保存與播畢自動續播：</strong><br />
+        • 收藏清單直接存成程式資料夾內的 <code>data\saved-routes.json</code>，就算使用 <strong>Chrome 無痕視窗</strong> 也不會遺失！<br />
+        • 當目前播放的影片播完時，系統會<strong>自動隨機接續下一部影片</strong>（優先從「⭐ 我的收藏路線」挑選，若無收藏則從預設「精選城市路線」隨機接播），長距離跑步不中斷！
       </div>
     </section>
 

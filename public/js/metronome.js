@@ -28,17 +28,84 @@ function createSilentWavUrl() {
 }
 
 /**
+ * Synthesize realistic acoustic woodblock ("木魚") AudioBuffer.
+ * Combines hollow body fundamental + woody inharmonic overtones + short mallet knock.
+ */
+function createWoodblockBuffer(ctx) {
+  const sr = ctx.sampleRate;
+  const durationSec = 0.11;
+  const length = Math.floor(sr * durationSec);
+  const buffer = ctx.createBuffer(1, length, sr);
+  const data = buffer.getChannelData(0);
+
+  // Deterministic pseudo-random noise for crisp mallet impact
+  let seed = 1337;
+  const nextNoise = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed / 1073741823.5) - 1;
+  };
+
+  for (let i = 0; i < length; i++) {
+    const t = i / sr;
+    const attack = Math.min(1, t / 0.0012);
+    // Hollow woodblock resonant modes (fundamental + woody 1.58x & 2.62x overtones)
+    const f1 = Math.sin(2 * Math.PI * 560 * t) * Math.exp(-t * 34);
+    const f2 = Math.sin(2 * Math.PI * 885 * t) * Math.exp(-t * 52) * 0.62;
+    const f3 = Math.sin(2 * Math.PI * 1470 * t) * Math.exp(-t * 95) * 0.28;
+    // Short mallet knock burst (< 4ms)
+    const knock = nextNoise() * Math.exp(-t * 520) * 0.42;
+    const sample = (f1 * 0.72 + f2 + f3 + knock) * attack * 0.92;
+    data[i] = Math.max(-0.98, Math.min(0.98, sample));
+  }
+  return buffer;
+}
+
+/**
+ * Synthesize crisp mechanical metronome click ("機械節拍器") AudioBuffer.
+ * Pass accent=true for tick (odd beat) and accent=false for tock (even beat).
+ */
+function createMechanicalClickBuffer(ctx, accent = true) {
+  const sr = ctx.sampleRate;
+  const durationSec = 0.045;
+  const length = Math.floor(sr * durationSec);
+  const buffer = ctx.createBuffer(1, length, sr);
+  const data = buffer.getChannelData(0);
+
+  let seed = accent ? 4242 : 9191;
+  const nextNoise = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed / 1073741823.5) - 1;
+  };
+
+  const baseFreq = accent ? 1950 : 1480;
+  const bodyFreq = accent ? 1120 : 860;
+
+  for (let i = 0; i < length; i++) {
+    const t = i / sr;
+    const attack = Math.min(1, t / 0.0005);
+    const click = Math.sin(2 * Math.PI * baseFreq * t) * Math.exp(-t * 145) * 0.7;
+    const woodCase = Math.sin(2 * Math.PI * bodyFreq * t) * Math.exp(-t * 90) * 0.45;
+    const snap = nextNoise() * Math.exp(-t * 680) * 0.65;
+    const sample = (click + woodCase + snap) * attack * 0.95;
+    data[i] = Math.max(-0.98, Math.min(0.98, sample));
+  }
+  return buffer;
+}
+
+/**
  * Sample-accurate Web Audio API metronome using a lookahead scheduler
- * and a pre-rendered woodblock AudioBuffer, with iOS Safari playback-channel unlock.
+ * with selectable acoustic Woodblock ("woodblock") and Mechanical ("mechanical") voices.
  */
 export class CadenceMetronome {
   constructor(options = {}) {
     this.targetSpm = options.targetSpm ?? 150;
     this.enabled = Boolean(options.enabled);
+    this.soundStyle = options.soundStyle ?? 'woodblock'; // 'woodblock' | 'mechanical'
     this.graceStopMs = options.graceStopMs ?? 1200;
 
     this.audioCtx = null;
-    this.beatBuffer = null;
+    this.buffers = null;
+    this.beatCounter = 0;
     this.iosUnlockAudio = null;
     this.schedulerTimer = null;
     this.stopTimeout = null;
@@ -49,6 +116,13 @@ export class CadenceMetronome {
     const clean = Math.min(220, Math.max(80, Math.round(Number(spm) || 150)));
     this.targetSpm = clean;
     return clean;
+  }
+
+  setSoundStyle(style) {
+    if (style === 'woodblock' || style === 'mechanical') {
+      this.soundStyle = style;
+    }
+    return this.soundStyle;
   }
 
   setEnabled(enabled) {
@@ -62,7 +136,6 @@ export class CadenceMetronome {
    * Must be called synchronously inside a user tap/click handler on iOS Safari.
    */
   unlock() {
-    // 1. iOS Safari 16.4+: switch Web Audio to 'playback' so hardware mute switch won't silence it
     try {
       if (typeof navigator !== 'undefined' && navigator.audioSession) {
         navigator.audioSession.type = 'playback';
@@ -71,7 +144,6 @@ export class CadenceMetronome {
       // Ignore if unsupported
     }
 
-    // 2. Fallback for older iOS: kick HTMLAudioElement on user gesture to enter media playback session
     try {
       if (typeof Audio !== 'undefined' && !this.iosUnlockAudio) {
         const audio = new Audio(createSilentWavUrl());
@@ -87,28 +159,16 @@ export class CadenceMetronome {
       // Ignore
     }
 
-    // 3. Create & resume Web AudioContext + pre-render crisp woodblock click buffer
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
 
     if (!this.audioCtx) {
       this.audioCtx = new AudioCtx();
-      const sampleRate = this.audioCtx.sampleRate;
-      const durationSec = 0.08;
-      const length = Math.floor(sampleRate * durationSec);
-      const buffer = this.audioCtx.createBuffer(1, length, sampleRate);
-      const data = buffer.getChannelData(0);
-      let phase = 0;
-      for (let i = 0; i < length; i++) {
-        const t = i / sampleRate;
-        const freq = 1040 * Math.pow(720 / 1040, Math.min(1, t / 0.06));
-        phase += (2 * Math.PI * freq) / sampleRate;
-        const attack = Math.min(1, t / 0.002);
-        const decay = Math.exp(-t * 44);
-        const tri = (2 / Math.PI) * Math.asin(Math.sin(phase));
-        data[i] = tri * attack * decay * 0.85;
-      }
-      this.beatBuffer = buffer;
+      this.buffers = {
+        woodblock: createWoodblockBuffer(this.audioCtx),
+        mechTick: createMechanicalClickBuffer(this.audioCtx, true),
+        mechTock: createMechanicalClickBuffer(this.audioCtx, false),
+      };
     }
 
     if (this.audioCtx.state === 'suspended') {
@@ -117,11 +177,23 @@ export class CadenceMetronome {
     return this.audioCtx;
   }
 
+  _pickBuffer() {
+    if (!this.buffers) return null;
+    if (this.soundStyle === 'mechanical') {
+      const isTick = this.beatCounter % 2 === 0;
+      this.beatCounter += 1;
+      return isTick ? this.buffers.mechTick : this.buffers.mechTock;
+    }
+    this.beatCounter += 1;
+    return this.buffers.woodblock;
+  }
+
   _scheduleAt(whenSec) {
     const ctx = this.audioCtx;
-    if (!ctx || !this.beatBuffer || ctx.state !== 'running') return;
+    const buffer = this._pickBuffer();
+    if (!ctx || !buffer || ctx.state !== 'running') return;
     const src = ctx.createBufferSource();
-    src.buffer = this.beatBuffer;
+    src.buffer = buffer;
     src.connect(ctx.destination);
     src.onended = () => {
       try {
@@ -157,6 +229,7 @@ export class CadenceMetronome {
       this.schedulerTimer = null;
     }
     this.nextBeatTime = 0;
+    this.beatCounter = 0;
   }
 
   _tick() {

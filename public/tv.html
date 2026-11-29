@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Virtual City Run — 居家虛擬城市跑步</title>
-  <link rel="stylesheet" href="/css/tv.css?v=3" />
+  <link rel="stylesheet" href="/css/tv.css?v=5" />
 </head>
 <body>
   <!-- Fullscreen YouTube Video Background -->
@@ -28,6 +28,13 @@
         <span class="dot"></span>
         <span id="phone-status-text">等待 iPhone 連線</span>
       </div>
+      <select id="goal-select" class="goal-select" title="設定本次跑步目標距離">
+        <option value="0">🎯 目標：自由</option>
+        <option value="3">🎯 目標：3 km</option>
+        <option value="5">🎯 目標：5 km</option>
+        <option value="6">🎯 目標：6 km</option>
+        <option value="10">🎯 目標：10 km</option>
+      </select>
       <button id="btn-pacer" class="action-btn active" title="顯示或隱藏虛擬領跑員">🏃 領跑員</button>
       <button id="btn-sim" class="action-btn" title="免連手機直接模擬跑步 (空白鍵)">🧪 模擬跑步</button>
       <button id="btn-routes" class="action-btn">🗺️ 切換城市</button>
@@ -60,7 +67,42 @@
       <div id="error-text">此影片無法嵌入播放，請切換其他路線或貼上新的 YouTube 網址。</div>
       <button id="btn-error-routes" class="action-btn primary">切換路線</button>
     </div>
+
+    <!-- 10-Second Start Countdown & GO Card -->
+    <div id="countdown-overlay" class="countdown-overlay hidden" aria-live="assertive">
+      <div id="countdown-number" class="countdown-number">10</div>
+      <div id="countdown-sub" class="countdown-sub">準備起跑，倒數結束後開始計步與計時</div>
+    </div>
+
+    <!-- Goal Reached Celebration Card -->
+    <div id="celebration-card" class="celebration-card hidden" aria-live="assertive">
+      <div class="celebration-emoji">🎆 🎉 🎊</div>
+      <div class="celebration-title">恭喜達標！</div>
+      <div id="celebration-sub" class="celebration-sub">已完成本次目標，影片將繼續播放</div>
+    </div>
+
+    <!-- 1km / Goal Progress Report Card (10s) -->
+    <div id="progress-report-card" class="progress-report-card hidden" aria-live="polite">
+      <div class="report-badge">📊 進度報告</div>
+      <div class="report-grid">
+        <div class="report-row">
+          <span class="report-label">已完成</span>
+          <strong id="report-km" class="report-val accent">1 km</strong>
+        </div>
+        <div class="report-row">
+          <span class="report-label">進行時間</span>
+          <strong id="report-time" class="report-val">0小時6分</strong>
+        </div>
+        <div class="report-row">
+          <span class="report-label">平均速率</span>
+          <strong id="report-pace" class="report-val">6.0分/公里</strong>
+        </div>
+      </div>
+    </div>
   </div>
+
+  <!-- Fullscreen Fireworks & Confetti Canvas -->
+  <canvas id="celebration-canvas" class="celebration-canvas hidden"></canvas>
 
   <!-- Running Mode: Four-Corner Big Circular Gauges -->
   <div id="running-corners" class="running-corners hidden" aria-label="跑步即時大字儀表">
@@ -73,7 +115,7 @@
     <div class="corner-circle corner-tr metric-dist">
       <div class="circle-label">距離</div>
       <div id="corner-distance" class="circle-value">0.00</div>
-      <div class="circle-unit">km</div>
+      <div id="corner-distance-unit" class="circle-unit">km</div>
     </div>
 
     <div class="corner-circle corner-bl metric-time">
@@ -271,6 +313,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/tv.js?v=3"></script>
+  <script type="module" src="/js/tv.js?v=6"></script>
 </body>
 </html>

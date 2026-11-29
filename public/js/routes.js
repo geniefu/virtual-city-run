@@ -98,3 +98,18 @@ export function parseTags(input) {
     ),
   ].slice(0, 8);
 }
+
+/**
+ * Pick a random next route when the current video finishes.
+ * Prioritizes savedRoutes; falls back to presetRoutes when savedRoutes is empty.
+ * Avoids repeating currentVideoId whenever more than one candidate exists.
+ */
+export function pickNextRandomRoute(savedRoutes = [], presetRoutes = PRESET_ROUTES, currentVideoId = '', randomFn = Math.random) {
+  const primaryPool = Array.isArray(savedRoutes) && savedRoutes.length > 0 ? savedRoutes : presetRoutes;
+  if (!Array.isArray(primaryPool) || primaryPool.length === 0) return null;
+
+  const withoutCurrent = primaryPool.filter((r) => r.videoId !== currentVideoId);
+  const candidates = withoutCurrent.length > 0 ? withoutCurrent : primaryPool;
+  const idx = Math.min(candidates.length - 1, Math.max(0, Math.floor(randomFn() * candidates.length)));
+  return candidates[idx];
+}

@@ -1,11 +1,13 @@
-import { PRESET_ROUTES, extractYouTubeId, parseTags } from './routes.js';
+import { PRESET_ROUTES, extractYouTubeId, parseTags, pickNextRandomRoute } from './routes.js';
 import { SpeedMapper } from './speed-mapper.js';
 import { VirtualPacer } from './pacer.js';
 import { ActiveTimer } from './step-detector.js';
+import { MilestoneTracker } from './run-session.js';
 
 const mapper = new SpeedMapper({ hysteresisSpm: 6, fixedRate: 1.0 });
 const pacer = new VirtualPacer({ enabled: true, targetSpm: 150, strideLengthM: 0.72 });
 const simActiveTimer = new ActiveTimer();
+const milestones = new MilestoneTracker(0);
 
 const state = {
   unlocked: false,
@@ -25,6 +27,14 @@ const state = {
   lastTelemetry: { steps: 0, spm: 0, distanceM: 0, elapsedSec: 0 },
   savedRoutes: [],
   activeTagFilter: 'ALL',
+  sessionPhase: 'idle', // 'idle' | 'countdown' | 'active'
+  countdownTimer: null,
+  countdownGoTimeout: null,
+  reportTimeout: null,
+  celebrationTimeout: null,
+  celebrationRaf: null,
+  lastRawSpm: 0,
+  sfxAudioCtx: null,
 };
 
 // DOM Elements
@@ -49,11 +59,24 @@ const elHudBar = document.getElementById('hud-bar');
 const elRunningCorners = document.getElementById('running-corners');
 const elCornerSteps = document.getElementById('corner-steps');
 const elCornerDistance = document.getElementById('corner-distance');
+const elCornerDistanceUnit = document.getElementById('corner-distance-unit');
 const elCornerTime = document.getElementById('corner-time');
 const elCornerPacerCard = document.getElementById('corner-pacer-card');
 const elCornerPacerMain = document.getElementById('corner-pacer-main');
 const elCornerPacerGap = document.getElementById('corner-pacer-gap');
 const elCornerPacerStatus = document.getElementById('corner-pacer-status');
+
+const elGoalSelect = document.getElementById('goal-select');
+const elCountdownOverlay = document.getElementById('countdown-overlay');
+const elCountdownNumber = document.getElementById('countdown-number');
+const elCountdownSub = document.getElementById('countdown-sub');
+const elCelebrationCard = document.getElementById('celebration-card');
+const elCelebrationSub = document.getElementById('celebration-sub');
+const elCelebrationCanvas = document.getElementById('celebration-canvas');
+const elReportCard = document.getElementById('progress-report-card');
+const elReportKm = document.getElementById('report-km');
+const elReportTime = document.getElementById('report-time');
+const elReportPace = document.getElementById('report-pace');
 
 const elRouteDrawer = document.getElementById('route-drawer');
 const elRouteList = document.getElementById('route-list');
@@ -135,6 +158,307 @@ function setRunningDisplayMode(isRunning) {
   elHudBar.classList.toggle('hidden', isRunning);
   elPacerPanel.classList.toggle('hidden', isRunning || !pacer.enabled);
   elRunningCorners.classList.toggle('hidden', !isRunning);
+}
+
+function updateGoalUnitDisplay() {
+  elCornerDistanceUnit.textContent = milestones.goalKm > 0 ? `km / ${milestones.goalKm}km` : 'km';
+}
+
+function hideProgressReport() {
+  clearTimeout(state.reportTimeout);
+  state.reportTimeout = null;
+  elReportCard.classList.add('hidden');
+}
+
+function showProgressReport(report) {
+  if (!report) return;
+  clearTimeout(state.reportTimeout);
+  elReportKm.textContent = `${report.completedKm} km`;
+  elReportTime.textContent = report.durationText;
+  elReportPace.textContent = report.paceText;
+  elReportCard.classList.remove('hidden');
+  state.reportTimeout = setTimeout(() => {
+    elReportCard.classList.add('hidden');
+    state.reportTimeout = null;
+  }, 10000);
+}
+
+function stopCelebration() {
+  clearTimeout(state.celebrationTimeout);
+  state.celebrationTimeout = null;
+  if (state.celebrationRaf) {
+    cancelAnimationFrame(state.celebrationRaf);
+    state.celebrationRaf = null;
+  }
+  elCelebrationCard.classList.add('hidden');
+  elCelebrationCanvas.classList.add('hidden');
+}
+
+function runFireworksAndConfetti(durationMs) {
+  const canvas = elCelebrationCanvas;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.classList.remove('hidden');
+
+  const colors = ['#fde047', '#38bdf8', '#4ade80', '#f472b6', '#fb923c', '#c084fc', '#ffffff'];
+  const confetti = Array.from({ length: 120 }, () => ({
+    x: Math.random() * canvas.width,
+    y: -20 - Math.random() * canvas.height * 0.6,
+    w: 7 + Math.random() * 7,
+    h: 12 + Math.random() * 10,
+    vx: (Math.random() - 0.5) * 3.2,
+    vy: 2.5 + Math.random() * 3.8,
+    rot: Math.random() * Math.PI * 2,
+    vrot: (Math.random() - 0.5) * 0.22,
+    color: colors[Math.floor(Math.random() * colors.length)],
+  }));
+
+  const sparks = [];
+  function spawnFireworkBurst() {
+    const cx = canvas.width * (0.18 + Math.random() * 0.64);
+    const cy = canvas.height * (0.15 + Math.random() * 0.42);
+    const baseColor = colors[Math.floor(Math.random() * colors.length)];
+    for (let i = 0; i < 42; i++) {
+      const angle = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.12;
+      const speed = 2.2 + Math.random() * 5.2;
+      sparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        alpha: 1,
+        decay: 0.014 + Math.random() * 0.012,
+        color: i % 3 === 0 ? '#ffffff' : baseColor,
+        size: 2.2 + Math.random() * 2.4,
+      });
+    }
+  }
+
+  const startMs = performance.now();
+  let lastBurstMs = 0;
+  spawnFireworkBurst();
+  spawnFireworkBurst();
+
+  function frame(now) {
+    const elapsed = now - startMs;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (elapsed - lastBurstMs > 620 && elapsed < durationMs - 700) {
+      spawnFireworkBurst();
+      lastBurstMs = elapsed;
+    }
+
+    // Draw fireworks sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vy += 0.065;
+      s.vx *= 0.985;
+      s.alpha -= s.decay;
+      if (s.alpha <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, s.alpha);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw falling confetti ribbons
+    ctx.globalAlpha = 0.95;
+    for (const c of confetti) {
+      c.x += c.vx;
+      c.y += c.vy;
+      c.rot += c.vrot;
+      if (c.y > canvas.height + 24) {
+        c.y = -20;
+        c.x = Math.random() * canvas.width;
+      }
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    if (elapsed < durationMs) {
+      state.celebrationRaf = requestAnimationFrame(frame);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.classList.add('hidden');
+      state.celebrationRaf = null;
+    }
+  }
+
+  state.celebrationRaf = requestAnimationFrame(frame);
+}
+
+function triggerGoalCelebration(report) {
+  hideProgressReport();
+  stopCelebration();
+
+  elCelebrationSub.textContent = `已完成本次目標 ${report.completedKm} km，影片將繼續播放！`;
+  elCelebrationCard.classList.remove('hidden');
+
+  const celebMs = 5500;
+  runFireworksAndConfetti(celebMs);
+
+  state.celebrationTimeout = setTimeout(() => {
+    stopCelebration();
+    showProgressReport(report);
+  }, celebMs);
+}
+
+function cancelCountdown() {
+  clearInterval(state.countdownTimer);
+  state.countdownTimer = null;
+  clearTimeout(state.countdownGoTimeout);
+  state.countdownGoTimeout = null;
+  elCountdownOverlay.classList.add('hidden');
+  elCountdownOverlay.classList.remove('go-mode');
+  if (state.playerReady && state.player && !state.muted) {
+    state.player.unMute();
+  }
+}
+
+function renderCountdownTick(text, subText, isGo = false) {
+  elCountdownOverlay.classList.remove('hidden');
+  elCountdownOverlay.classList.toggle('go-mode', isGo);
+  elCountdownNumber.textContent = text;
+  elCountdownSub.textContent = subText;
+  // Restart pop animation cleanly on each number
+  elCountdownNumber.style.animation = 'none';
+  void elCountdownNumber.offsetWidth;
+  elCountdownNumber.style.animation = '';
+}
+
+function ensureSfxAudioContext() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!state.sfxAudioCtx) {
+    state.sfxAudioCtx = new AudioCtx();
+  }
+  if (state.sfxAudioCtx.state === 'suspended') {
+    state.sfxAudioCtx.resume().catch(() => {});
+  }
+  return state.sfxAudioCtx;
+}
+
+function playCountdownBeep(remainingSec, isGo = false) {
+  try {
+    const ctx = ensureSfxAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + 0.01;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    if (isGo) {
+      // Bright race-start chime on "開始！"
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1046.5, now); // C6
+      osc.frequency.setValueAtTime(1318.5, now + 0.09); // E6
+      gain.gain.setValueAtTime(0.42, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    } else {
+      // Clear countdown tick every second (slightly higher pitch for final 3-2-1)
+      osc.type = 'sine';
+      const freq = remainingSec <= 3 ? 880 : 660;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+  } catch {
+    // Ignore audio autoplay errors
+  }
+}
+
+function startRunCountdown() {
+  if (state.sessionPhase !== 'idle') return;
+  state.sessionPhase = 'countdown';
+  elPauseBanner.classList.add('hidden');
+  elTopBar.classList.add('dimmed');
+
+  // Play video muted during the 10-second warmup countdown
+  if (state.playerReady && state.player) {
+    state.player.mute();
+    state.player.playVideo();
+  }
+
+  let remaining = 10;
+  renderCountdownTick(String(remaining), '準備起跑！倒數結束後開始計步與計時', false);
+  playCountdownBeep(remaining, false);
+
+  state.countdownTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining > 0) {
+      renderCountdownTick(String(remaining), '準備起跑！倒數結束後開始計步與計時', false);
+      playCountdownBeep(remaining, false);
+      return;
+    }
+
+    clearInterval(state.countdownTimer);
+    state.countdownTimer = null;
+
+    // Show "開始！" card, restore video audio unless user muted it, and activate counting
+    renderCountdownTick('開始！', '正式開跑，計步、計時與領跑員同步啟動', true);
+    playCountdownBeep(0, true);
+    if (state.playerReady && state.player && !state.muted) {
+      state.player.unMute();
+    }
+    state.sessionPhase = 'active';
+    state.simSteps = 0;
+    simActiveTimer.reset();
+    if (state.isSimulating) {
+      simActiveTimer.tick(true, Date.now());
+    }
+    mapper.reset();
+    pacer.reset();
+    milestones.reset();
+
+    // Ask phone to zero out warmup steps so phone & TV start at exact 0 together
+    if (state.ws?.readyState === 1) {
+      state.ws.send(JSON.stringify({ type: 'command', action: 'reset' }));
+    }
+
+    // Immediately kick off playback if user is already moving
+    if (state.lastRawSpm > 0 || state.isSimulating) {
+      applyTelemetry({
+        steps: 0,
+        spm: state.lastRawSpm || 135,
+        distanceM: 0,
+        elapsedSec: 0,
+        isMoving: true,
+      });
+    }
+
+    state.countdownGoTimeout = setTimeout(() => {
+      elCountdownOverlay.classList.add('hidden');
+      elCountdownOverlay.classList.remove('go-mode');
+      state.countdownGoTimeout = null;
+    }, 1200);
+  }, 1000);
+}
+
+function playNextRandomRoute() {
+  const nextRoute = pickNextRandomRoute(state.savedRoutes, PRESET_ROUTES, state.currentRoute.videoId);
+  if (!nextRoute) return;
+  loadRoute(nextRoute, { autoPlay: true });
 }
 
 function formatTime(totalSec) {
@@ -324,7 +648,7 @@ function renderRouteList() {
   renderSavedRoutes();
 }
 
-function loadRoute(route) {
+function loadRoute(route, options = {}) {
   state.currentRoute = route;
   elRouteTitle.textContent = route.city;
   elRouteSub.textContent = `${route.country} · ${route.tag}`;
@@ -332,15 +656,32 @@ function loadRoute(route) {
   renderRouteList();
 
   if (state.playerReady && state.player) {
-    state.player.cueVideoById({ videoId: route.videoId });
-    if (state.unlocked) {
-      elPauseBanner.classList.remove('hidden');
+    if (options.autoPlay) {
+      state.player.loadVideoById({ videoId: route.videoId });
+    } else {
+      state.player.cueVideoById({ videoId: route.videoId });
+      if (state.unlocked && state.sessionPhase !== 'active') {
+        elPauseBanner.classList.remove('hidden');
+      }
     }
   }
 }
 
 function applyTelemetry(data) {
   const spm = Number(data.spm) || 0;
+  state.lastRawSpm = spm;
+
+  // Trigger 10-second start countdown on first detected movement
+  if (state.unlocked && state.sessionPhase === 'idle' && spm > 0) {
+    startRunCountdown();
+    return;
+  }
+
+  // While counting down, hold all official metrics at 0 until "開始！"
+  if (state.sessionPhase === 'countdown') {
+    return;
+  }
+
   const steps = Number(data.steps) || 0;
   const distanceM = Number(data.distanceM) || 0;
   const distanceKm = (distanceM / 1000).toFixed(2);
@@ -348,6 +689,15 @@ function applyTelemetry(data) {
 
   state.lastTelemetry = { steps, spm, distanceM, elapsedSec };
   renderPacer(state.lastTelemetry);
+
+  if (state.sessionPhase === 'active') {
+    const milestoneEvent = milestones.evaluate(distanceM, elapsedSec);
+    if (milestoneEvent.goalJustReached) {
+      triggerGoalCelebration(milestoneEvent.report);
+    } else if (milestoneEvent.milestoneKm !== null && !state.celebrationTimeout) {
+      showProgressReport(milestoneEvent.report);
+    }
+  }
 
   const availableRates =
     state.playerReady && state.player?.getAvailablePlaybackRates
@@ -413,8 +763,6 @@ function initYouTubePlayer() {
       rel: 0,
       iv_load_policy: 3,
       playsinline: 1,
-      loop: 1,
-      playlist: state.currentRoute.videoId,
       origin: window.location.origin,
     },
     events: {
@@ -423,6 +771,11 @@ function initYouTubePlayer() {
         elRouteTitle.textContent = state.currentRoute.city;
         elRouteSub.textContent = `${state.currentRoute.country} · ${state.currentRoute.tag}`;
         elErrorBanner.classList.add('hidden');
+      },
+      onStateChange: (evt) => {
+        if (evt.data === window.YT?.PlayerState?.ENDED) {
+          playNextRandomRoute();
+        }
       },
       onError: (evt) => {
         const code = evt.data;
@@ -539,6 +892,7 @@ function unlockExperience() {
   state.unlocked = true;
   elStartCard.classList.add('hidden');
   elPauseBanner.classList.remove('hidden');
+  ensureSfxAudioContext();
 
   if (state.playerReady && state.player) {
     // Brief mute play+pause unlocks YouTube audio & playback on user gesture
@@ -640,6 +994,11 @@ document.getElementById('btn-load-custom').addEventListener('click', () => {
   elRouteDrawer.classList.add('hidden');
 });
 
+elGoalSelect.addEventListener('change', (e) => {
+  milestones.setGoalKm(Number(e.target.value));
+  updateGoalUnitDisplay();
+});
+
 elBtnSim.addEventListener('click', toggleSimulation);
 
 elBtnPacer.addEventListener('click', () => {
@@ -692,10 +1051,15 @@ elBtnMute.addEventListener('click', () => {
 });
 
 document.getElementById('btn-reset').addEventListener('click', () => {
+  cancelCountdown();
+  stopCelebration();
+  hideProgressReport();
+  state.sessionPhase = 'idle';
   state.simSteps = 0;
   simActiveTimer.reset();
   mapper.reset();
   pacer.reset();
+  milestones.reset();
   if (state.ws?.readyState === 1) {
     state.ws.send(JSON.stringify({ type: 'command', action: 'reset' }));
   }
@@ -710,6 +1074,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Init
+updateGoalUnitDisplay();
 renderRouteList();
 fetchSavedRoutes();
 updateConnectionBadge();
