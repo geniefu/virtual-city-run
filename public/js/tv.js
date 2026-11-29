@@ -35,6 +35,7 @@ const state = {
   celebrationRaf: null,
   lastRawSpm: 0,
   sfxAudioCtx: null,
+  strideLengthM: 0.72,
 };
 
 // DOM Elements
@@ -67,6 +68,7 @@ const elCornerPacerGap = document.getElementById('corner-pacer-gap');
 const elCornerPacerStatus = document.getElementById('corner-pacer-status');
 
 const elGoalSelect = document.getElementById('goal-select');
+const elStrideSelect = document.getElementById('stride-select');
 const elCountdownOverlay = document.getElementById('countdown-overlay');
 const elCountdownNumber = document.getElementById('countdown-number');
 const elCountdownSub = document.getElementById('countdown-sub');
@@ -104,6 +106,22 @@ const elBtnPacerPlus = document.getElementById('btn-pacer-plus');
 const elBtnPacerBeat = document.getElementById('btn-pacer-beat');
 const elPacerMarkerUser = document.getElementById('pacer-marker-user');
 
+function applyStrideLength(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0.3 || num > 1.8) return;
+  state.strideLengthM = num;
+  pacer.strideLengthM = num;
+  const formatted = num.toFixed(2);
+  let hasOption = Array.from(elStrideSelect.options).some((opt) => Number(opt.value).toFixed(2) === formatted);
+  if (!hasOption) {
+    const opt = document.createElement('option');
+    opt.value = formatted;
+    opt.textContent = `📏 步幅：${formatted} m`;
+    elStrideSelect.appendChild(opt);
+  }
+  elStrideSelect.value = formatted;
+}
+
 function sendPacerSyncToPhone() {
   if (state.ws && state.ws.readyState === 1) {
     state.ws.send(
@@ -112,6 +130,7 @@ function sendPacerSyncToPhone() {
         action: 'pacer_sync',
         targetSpm: pacer.targetSpm,
         beatEnabled: state.pacerBeatEnabled,
+        strideLengthM: state.strideLengthM,
       })
     );
   }
@@ -841,6 +860,9 @@ function connectWebSocket() {
         elBtnPacerBeat.classList.toggle('active', state.pacerBeatEnabled);
         elBtnPacerBeat.textContent = state.pacerBeatEnabled ? '🔔 節拍' : '🔕 節拍';
       }
+      if (msg.strideLengthM !== undefined) {
+        applyStrideLength(msg.strideLengthM);
+      }
       renderPacer(state.lastTelemetry);
     }
   });
@@ -869,7 +891,7 @@ function toggleSimulation() {
       applyTelemetry({
         steps: state.simSteps,
         spm,
-        distanceM: state.simSteps * 0.72,
+        distanceM: state.simSteps * state.strideLengthM,
         elapsedSec,
         isMoving: true,
       });
@@ -881,7 +903,7 @@ function toggleSimulation() {
     applyTelemetry({
       steps: state.simSteps,
       spm: 0,
-      distanceM: state.simSteps * 0.72,
+      distanceM: state.simSteps * state.strideLengthM,
       elapsedSec,
       isMoving: false,
     });
@@ -997,6 +1019,11 @@ document.getElementById('btn-load-custom').addEventListener('click', () => {
 elGoalSelect.addEventListener('change', (e) => {
   milestones.setGoalKm(Number(e.target.value));
   updateGoalUnitDisplay();
+});
+
+elStrideSelect.addEventListener('change', (e) => {
+  applyStrideLength(e.target.value);
+  sendPacerSyncToPhone();
 });
 
 elBtnSim.addEventListener('click', toggleSimulation);

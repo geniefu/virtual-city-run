@@ -54,6 +54,7 @@ function broadcastPacerSync() {
         action: 'pacer_sync',
         targetSpm: metronome.targetSpm,
         beatEnabled: metronome.enabled,
+        strideLengthM: detector.strideLengthM,
       })
     );
   }
@@ -129,6 +130,14 @@ function connectWebSocket() {
       if (msg.beatEnabled !== undefined) {
         metronome.setEnabled(msg.beatEnabled);
         if (metronome.enabled) metronome.playPreview();
+      }
+      if (msg.strideLengthM !== undefined) {
+        const val = Number(msg.strideLengthM);
+        if (Number.isFinite(val)) {
+          detector.setStrideLength(val);
+          elStrideRange.value = val.toFixed(2);
+          elStrideVal.textContent = `${val.toFixed(2)} m`;
+        }
       }
       updateMetronomeUI();
       metronome.sync(detector.getCadence(Date.now()) > 0, true);
@@ -274,6 +283,7 @@ elStrideRange.addEventListener('input', (e) => {
   const val = Number(e.target.value);
   elStrideVal.textContent = `${val.toFixed(2)} m`;
   detector.setStrideLength(val);
+  broadcastPacerSync();
 });
 
 elBtnTap.addEventListener('click', () => {
