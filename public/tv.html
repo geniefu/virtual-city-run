@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual City Run — 居家虛擬城市跑步</title>
+  <link rel="stylesheet" href="/css/tv.css?v=3" />
+</head>
+<body>
+  <!-- Fullscreen YouTube Video Background -->
+  <div id="player-stage">
+    <div id="yt-player"></div>
+    <div id="player-click-shield"></div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header id="top-bar" class="glass-bar">
+    <div class="brand-group">
+      <div class="brand-logo">RUN<span>TV</span></div>
+      <div class="route-meta">
+        <div id="current-route-title" class="route-title">載入路線中...</div>
+        <div id="current-route-sub" class="route-sub">YouTube 4K 實景控速模式</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <div id="phone-status-pill" class="status-pill offline">
+        <span class="dot"></span>
+        <span id="phone-status-text">等待 iPhone 連線</span>
+      </div>
+      <button id="btn-pacer" class="action-btn active" title="顯示或隱藏虛擬領跑員">🏃 領跑員</button>
+      <button id="btn-sim" class="action-btn" title="免連手機直接模擬跑步 (空白鍵)">🧪 模擬跑步</button>
+      <button id="btn-routes" class="action-btn">🗺️ 切換城市</button>
+      <button id="btn-qr" class="action-btn primary">📱 手機配對</button>
+      <button id="btn-fullscreen" class="action-btn" title="切換全螢幕">⛶ 全螢幕</button>
+    </div>
+  </header>
+
+  <!-- Center Overlay: Start Unlock / Pause Prompt / Error Banner -->
+  <div id="center-overlay">
+    <div id="start-card" class="center-card">
+      <div class="badge">HOME VIRTUAL RUN</div>
+      <h1>準備好出發了嗎？</h1>
+      <p>點擊下方按鈕解鎖影片音效，接著用 iPhone 掃描配對並原地開跑，畫面就會隨著你的步伐前進！</p>
+      <div class="center-actions">
+        <button id="btn-unlock-start" class="hero-btn">▶ 進入跑步準備狀態</button>
+        <button id="btn-open-qr-hero" class="hero-btn secondary">📱 顯示手機配對 QR Code</button>
+      </div>
+    </div>
+
+    <div id="pause-banner" class="pause-banner hidden">
+      <div class="pause-icon">⏸</div>
+      <div>
+        <div class="pause-title">暫停中</div>
+        <div class="pause-desc">開始原地踏步或慢跑，畫面將自動前進（或按空白鍵測試）</div>
+      </div>
+    </div>
+
+    <div id="error-banner" class="error-banner hidden">
+      <div id="error-text">此影片無法嵌入播放，請切換其他路線或貼上新的 YouTube 網址。</div>
+      <button id="btn-error-routes" class="action-btn primary">切換路線</button>
+    </div>
+  </div>
+
+  <!-- Running Mode: Four-Corner Big Circular Gauges -->
+  <div id="running-corners" class="running-corners hidden" aria-label="跑步即時大字儀表">
+    <div class="corner-circle corner-tl metric-steps">
+      <div class="circle-label">總步數</div>
+      <div id="corner-steps" class="circle-value">0</div>
+      <div class="circle-unit">步</div>
+    </div>
+
+    <div class="corner-circle corner-tr metric-dist">
+      <div class="circle-label">距離</div>
+      <div id="corner-distance" class="circle-value">0.00</div>
+      <div class="circle-unit">km</div>
+    </div>
+
+    <div class="corner-circle corner-bl metric-time">
+      <div class="circle-label">時間</div>
+      <div id="corner-time" class="circle-value">00:00</div>
+      <div class="circle-unit">運動計時</div>
+    </div>
+
+    <div id="corner-pacer-card" class="corner-circle corner-br metric-pacer on_pace">
+      <div class="circle-label">領跑員距離</div>
+      <div id="corner-pacer-main" class="pacer-circle-main pos-left">
+        <span class="pacer-runner-icon" aria-hidden="true">🏃</span>
+        <span id="corner-pacer-gap" class="circle-value">0m</span>
+      </div>
+      <div id="corner-pacer-status" class="circle-unit">並駕齊驅</div>
+    </div>
+  </div>
+
+  <!-- Virtual Pacer Overlay -->
+  <section id="pacer-panel" class="pacer-panel" aria-label="虛擬領跑員">
+    <div class="pacer-header">
+      <div class="pacer-title-group">
+        <span class="pacer-avatar" id="pacer-avatar">🏃</span>
+        <div>
+          <div class="pacer-name">虛擬領跑員 <span id="pacer-gap-badge" class="pacer-gap-badge idle">準備出發</span></div>
+          <div id="pacer-coach-tip" class="pacer-coach-tip">目標 150 SPM，開跑後領跑員將同步出發</div>
+        </div>
+      </div>
+
+      <div class="pacer-controls">
+        <button id="btn-pacer-minus" class="pacer-mini-btn" title="降低目標步頻 5 SPM">−5</button>
+        <div class="pacer-target-readout">
+          <span id="pacer-target-spm">150</span>
+          <small>SPM</small>
+        </div>
+        <button id="btn-pacer-plus" class="pacer-mini-btn" title="提高目標步頻 5 SPM">+5</button>
+        <button id="btn-pacer-beat" class="pacer-mini-btn beat-btn" title="開啟/關閉領跑節拍器音效">🔕 節拍</button>
+      </div>
+    </div>
+
+    <div class="pacer-track-wrap">
+      <div class="pacer-track-line">
+        <div class="pacer-track-center"></div>
+        <div id="pacer-marker-pacer" class="track-marker pacer-marker" style="left: 50%;">
+          <span class="marker-icon">🏃</span>
+          <span class="marker-label">領跑員</span>
+        </div>
+        <div id="pacer-marker-user" class="track-marker user-marker" style="left: 50%;">
+          <span class="marker-icon">⚡</span>
+          <span class="marker-label">你</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom Sports HUD -->
+  <footer id="hud-bar" class="glass-hud">
+    <div class="hud-metric highlight">
+      <div class="metric-label">步頻 CADENCE</div>
+      <div class="metric-value-row">
+        <span id="hud-spm" class="metric-value">0</span>
+        <span class="metric-unit">SPM</span>
+      </div>
+      <div id="hud-zone" class="zone-tag">暫停中</div>
+    </div>
+
+    <div class="hud-divider"></div>
+
+    <div class="hud-metric">
+      <div class="metric-label">總步數 STEPS</div>
+      <div class="metric-value-row">
+        <span id="hud-steps" class="metric-value">0</span>
+        <span class="metric-unit">步</span>
+      </div>
+    </div>
+
+    <div class="hud-metric">
+      <div class="metric-label">預估距離 DIST</div>
+      <div class="metric-value-row">
+        <span id="hud-distance" class="metric-value">0.00</span>
+        <span class="metric-unit">km</span>
+      </div>
+    </div>
+
+    <div class="hud-metric">
+      <div class="metric-label">運動時間 TIME</div>
+      <div class="metric-value-row">
+        <span id="hud-time" class="metric-value">00:00</span>
+      </div>
+    </div>
+
+    <div class="hud-metric">
+      <div class="metric-label">影片倍速 SPEED</div>
+      <div class="metric-value-row">
+        <span id="hud-rate" class="metric-value accent">1.00x</span>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <button id="btn-mute" class="icon-btn" title="切換靜音">🔊</button>
+      <button id="btn-reset" class="icon-btn" title="重置本次紀錄">↺</button>
+    </div>
+  </footer>
+
+  <!-- Route Selector Drawer -->
+  <aside id="route-drawer" class="drawer hidden">
+    <div class="drawer-header">
+      <h2>🗺️ 選擇城市路線</h2>
+      <button id="btn-close-routes" class="close-btn">✕</button>
+    </div>
+
+    <div class="custom-url-box">
+      <label for="custom-yt-input">貼上 YouTube 影片網址並收藏</label>
+      <input
+        id="custom-yt-input"
+        class="drawer-input"
+        type="text"
+        placeholder="https://www.youtube.com/watch?v=..."
+        autocomplete="off"
+      />
+      <input
+        id="custom-yt-title"
+        class="drawer-input"
+        type="text"
+        placeholder="影片名稱（選填，例如：沖繩海邊晨跑）"
+        autocomplete="off"
+      />
+      <input
+        id="custom-yt-tags"
+        class="drawer-input"
+        type="text"
+        placeholder="標籤（用逗號分隔，例如：海邊, 4K, 晨跑）"
+        autocomplete="off"
+      />
+      <div class="quick-tags" id="quick-tags">
+        <button type="button" class="quick-tag-chip" data-tag="4K">+ 4K</button>
+        <button type="button" class="quick-tag-chip" data-tag="海邊">+ 海邊</button>
+        <button type="button" class="quick-tag-chip" data-tag="夜景">+ 夜景</button>
+        <button type="button" class="quick-tag-chip" data-tag="森林">+ 森林</button>
+        <button type="button" class="quick-tag-chip" data-tag="城市">+ 城市</button>
+        <button type="button" class="quick-tag-chip" data-tag="雨天">+ 雨天</button>
+      </div>
+      <div class="custom-url-actions">
+        <button id="btn-save-custom" class="action-btn primary">⭐ 儲存並播放</button>
+        <button id="btn-load-custom" class="action-btn">▶ 僅載入</button>
+      </div>
+      <a
+        class="yt-search-link"
+        href="https://www.youtube.com/results?search_query=4k+virtual+treadmill+run+city"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        🔎 去 YouTube 找更多 4K 城市實景慢跑影片 ↗
+      </a>
+    </div>
+
+    <div id="saved-routes-section" class="saved-routes-section">
+      <div class="drawer-section-title">⭐ 我的收藏路線</div>
+      <div id="saved-tag-filters" class="tag-filter-bar"></div>
+      <div id="saved-route-list" class="route-list"></div>
+    </div>
+
+    <div class="drawer-section-title">精選城市路線</div>
+    <div id="route-list" class="route-list"></div>
+  </aside>
+
+  <!-- QR Pairing Modal -->
+  <div id="qr-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📱 配對 iPhone 計步遙控器</h2>
+        <button id="btn-close-qr" class="close-btn">✕</button>
+      </div>
+
+      <div class="qr-body">
+        <div class="qr-frame">
+          <img id="qr-image" alt="配對 QR Code" />
+        </div>
+        <div class="qr-info">
+          <div class="nic-row">
+            <label for="nic-select">電腦區網 IP：</label>
+            <select id="nic-select"></select>
+          </div>
+          <div id="qr-url" class="qr-url">讀取中...</div>
+
+          <ol class="qr-steps">
+            <li>確認 <strong>iPhone 與這台電腦連在同一個 Wi-Fi</strong>。</li>
+            <li>用 iPhone 相機掃描左側 QR Code 開啟 Safari。</li>
+            <li>首次連線會出現「此連線非私人連線」警告，點選 <strong>顯示詳細資訊 → 參訪此網站</strong>（本機區網專用自簽憑證）。</li>
+            <li>點選 <strong>啟用感測器並開始計步</strong>，即可放口袋開跑！</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/tv.js?v=3"></script>
+</body>
+</html>

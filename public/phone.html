@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>計步遙控器 — Virtual City Run</title>
+  <link rel="stylesheet" href="/css/phone.css?v=2" />
+</head>
+<body>
+  <main class="phone-app">
+    <header class="phone-header">
+      <div class="title-row">
+        <h1>RUN<span>PHONE</span></h1>
+        <div id="ws-badge" class="ws-badge offline">
+          <span class="dot"></span>
+          <span id="ws-text">連線中...</span>
+        </div>
+      </div>
+      <div id="wakelock-hint" class="sub-hint">保持螢幕喚醒中：等待啟動</div>
+    </header>
+
+    <!-- Big Live Cadence Card -->
+    <section class="cadence-card">
+      <div class="spm-label">即時步頻 CADENCE</div>
+      <div id="phone-spm" class="spm-value">0</div>
+      <div class="spm-unit">SPM (步/分鐘)</div>
+
+      <div class="accel-meter-wrap" title="即時加速度晃動強度">
+        <div id="accel-bar" class="accel-bar"></div>
+      </div>
+
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <span class="mini-label">總步數</span>
+          <span id="phone-steps" class="mini-val">0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">距離 (km)</span>
+          <span id="phone-dist" class="mini-val">0.00</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">時間</span>
+          <span id="phone-time" class="mini-val">00:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Controls -->
+    <section class="controls-stack">
+      <button id="btn-start-sensor" class="primary-btn">▶ 啟用感測器並開始計步</button>
+      <button id="btn-pocket-mode" class="secondary-btn" disabled>🔒 進入黑屏口袋防誤觸模式</button>
+    </section>
+
+    <!-- Phone Metronome Card -->
+    <section class="metronome-card">
+      <div class="metronome-top">
+        <div>
+          <div class="metronome-title">🎵 手機節拍器（領跑配速）</div>
+          <div class="metronome-sub">聲音直接由手機／耳機發出，不佔電腦負載</div>
+        </div>
+        <button id="btn-phone-beat" class="beat-toggle-btn">🔕 關閉</button>
+      </div>
+      <div class="metronome-controls">
+        <button id="btn-phone-spm-minus" class="spm-step-btn">−5</button>
+        <div class="spm-target-display">
+          <span id="phone-target-spm">150</span>
+          <small>SPM</small>
+        </div>
+        <button id="btn-phone-spm-plus" class="spm-step-btn">+5</button>
+      </div>
+    </section>
+
+    <!-- Calibration & Settings -->
+    <section class="settings-card">
+      <div class="setting-row">
+        <label for="sensitivity-select">感測靈敏度</label>
+        <select id="sensitivity-select">
+          <option value="high">高靈敏（輕走／拿手上）</option>
+          <option value="medium" selected>標準（放口袋慢跑）</option>
+          <option value="low">低靈敏（防誤觸）</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <label for="stride-range">步幅設定：<strong id="stride-val">0.72 m</strong></label>
+        <input id="stride-range" type="range" min="0.50" max="1.10" step="0.02" value="0.72" />
+      </div>
+
+      <div class="test-row">
+        <button id="btn-tap-step" class="chip-btn">👆 手動 +1 步</button>
+        <button id="btn-phone-sim" class="chip-btn">🧪 模擬慢跑</button>
+        <button id="btn-phone-reset" class="chip-btn danger">↺ 重置</button>
+      </div>
+    </section>
+
+    <p id="sensor-status-msg" class="footer-note">
+      提示：小米手環可照常開啟「室內跑步」記錄心率，本頁面僅透過 iPhone 感測器同步電視速度。
+    </p>
+  </main>
+
+  <!-- Pure Black Pocket Shield (OLED Power Saving + Anti-Touch) -->
+  <div id="pocket-overlay" class="pocket-overlay hidden">
+    <div class="pocket-dim-info">
+      <div class="pocket-title">口袋防誤觸模式運作中</div>
+      <div id="pocket-steps" class="pocket-steps">0 步 · 0 SPM</div>
+    </div>
+
+    <button id="btn-unlock-pocket" class="unlock-hold-btn">
+      <span>長按 2 秒解鎖</span>
+      <div id="unlock-progress" class="unlock-progress"></div>
+    </button>
+  </div>
+
+  <script type="module" src="/js/phone.js?v=2"></script>
+</body>
+</html>

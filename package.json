@@ -1,0 +1,16 @@
+{
+  "name": "virtual-city-run",
+  "version": "1.0.0",
+  "description": "Home virtual city running experience: iPhone web pedometer controlling 4K YouTube street running videos on TV over LAN HTTPS/WSS.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/core.test.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "selfsigned": "^2.4.1",
+    "ws": "^8.18.0"
+  }
+}
