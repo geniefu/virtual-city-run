@@ -4,12 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Virtual City Run — 居家虛擬城市跑步</title>
-  <link rel="stylesheet" href="/css/tv.css?v=6" />
+  <link rel="stylesheet" href="/css/tv.css?v=7" />
 </head>
 <body>
   <!-- Fullscreen YouTube Video / AI Scene Background -->
   <div id="player-stage">
-    <div id="yt-player"></div>
+    <div id="yt-stage-wrap" class="yt-stage-wrap">
+      <div id="yt-player"></div>
+    </div>
     <canvas id="ai-scene-canvas" class="ai-scene-canvas hidden"></canvas>
     <div id="player-click-shield"></div>
   </div>
@@ -333,6 +335,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/tv.js?v=20"></script>
+  <script type="module" src="/js/tv.js?v=21"></script>
 </body>
 </html>

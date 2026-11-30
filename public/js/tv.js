@@ -89,7 +89,7 @@ const elReportPace = document.getElementById('report-pace');
 const elRouteDrawer = document.getElementById('route-drawer');
 const elAiSceneList = document.getElementById('ai-scene-list');
 const elRouteList = document.getElementById('route-list');
-const elYtPlayer = document.getElementById('yt-player');
+const elYtStageWrap = document.getElementById('yt-stage-wrap');
 const elAiCanvas = document.getElementById('ai-scene-canvas');
 const aiEngine = new AiSceneEngine(elAiCanvas);
 const elSavedRouteList = document.getElementById('saved-route-list');
@@ -739,7 +739,7 @@ function loadRoute(route, options = {}) {
     if (state.playerReady && state.player?.pauseVideo) {
       state.player.pauseVideo();
     }
-    elYtPlayer.classList.add('hidden');
+    elYtStageWrap.classList.add('is-background');
     elAiCanvas.classList.remove('hidden');
     aiAmbient.setStyle(route.musicStyle || 'kyoto');
     aiEngine.loadScene(route);
@@ -770,10 +770,17 @@ function loadRoute(route, options = {}) {
   aiEngine.stop();
   aiAmbient.stop();
   elAiCanvas.classList.add('hidden');
-  elYtPlayer.classList.remove('hidden');
+  elYtStageWrap.classList.remove('is-background');
 
   if (state.playerReady && state.player) {
-    if (options.autoPlay) {
+    if (state.muted) {
+      state.player.mute?.();
+    } else {
+      state.player.unMute?.();
+    }
+    const shouldAutoPlay =
+      options.autoPlay || (state.unlocked && state.sessionPhase === 'active' && state.lastTelemetry.spm > 0);
+    if (shouldAutoPlay) {
       state.player.loadVideoById({ videoId: route.videoId });
     } else {
       state.player.cueVideoById({ videoId: route.videoId });
@@ -916,6 +923,9 @@ function initYouTubePlayer() {
           elRouteTitle.textContent = state.currentRoute.city;
           elRouteSub.textContent = `${state.currentRoute.country} · ${state.currentRoute.tag}`;
           elErrorBanner.classList.add('hidden');
+          if (state.currentRoute.videoId !== initialYtId) {
+            state.player.cueVideoById({ videoId: state.currentRoute.videoId });
+          }
         }
       },
       onStateChange: (evt) => {
