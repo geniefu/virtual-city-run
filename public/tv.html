@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Virtual City Run — 居家虛擬城市跑步</title>
-  <link rel="stylesheet" href="/css/tv.css?v=5" />
+  <link rel="stylesheet" href="/css/tv.css?v=6" />
 </head>
 <body>
-  <!-- Fullscreen YouTube Video Background -->
+  <!-- Fullscreen YouTube Video / AI Scene Background -->
   <div id="player-stage">
     <div id="yt-player"></div>
+    <canvas id="ai-scene-canvas" class="ai-scene-canvas hidden"></canvas>
     <div id="player-click-shield"></div>
   </div>
 
@@ -161,6 +162,7 @@
       </div>
 
       <div class="pacer-controls">
+        <button id="btn-pacer-gender" class="pacer-mini-btn active" title="切換女／男虛擬領跑員造型">👩 女領跑員</button>
         <button id="btn-pacer-minus" class="pacer-mini-btn" title="降低目標步頻 5 SPM">−5</button>
         <div class="pacer-target-readout">
           <span id="pacer-target-spm">150</span>
@@ -287,6 +289,9 @@
       </a>
     </div>
 
+    <div class="drawer-section-title">✨ AI 虛擬場景（離線即跑・馬尾女領跑員）</div>
+    <div id="ai-scene-list" class="route-list"></div>
+
     <div id="saved-routes-section" class="saved-routes-section">
       <div class="drawer-section-title">⭐ 我的收藏路線</div>
       <div id="saved-tag-filters" class="tag-filter-bar"></div>
@@ -328,6 +333,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/tv.js?v=7"></script>
+  <script type="module" src="/js/tv.js?v=20"></script>
 </body>
 </html>

@@ -5,6 +5,8 @@ import { SpeedMapper } from '../public/js/speed-mapper.js';
 import { VirtualPacer } from '../public/js/pacer.js';
 import { extractYouTubeId, parseTags, pickNextRandomRoute } from '../public/js/routes.js';
 import { MilestoneTracker, formatReportDuration, formatAvgPace } from '../public/js/run-session.js';
+import { AI_SCENES, isAiSceneRoute } from '../public/js/ai-scenes.js';
+import { computePacerProjection } from '../public/js/ai-scene-engine.js';
 
 /**
  * Helper: simulate 60Hz accelerometer samples with gravity + sine-wave running impact.
@@ -223,4 +225,29 @@ test('pickNextRandomRoute prioritizes savedRoutes and avoids current video', () 
   // Without saved routes, falls back to presets and avoids current preset
   const nextPreset = pickNextRandomRoute([], presets, 'CCC33333333', () => 0);
   assert.equal(nextPreset.videoId, 'DDD44444444');
+});
+
+test('AI_SCENES and computePacerProjection validate Kyoto, Canada & Taroko scenes', () => {
+  assert.ok(AI_SCENES.length >= 3);
+  const kyoto = AI_SCENES.find((s) => s.id === 'ai-kyoto-sakura');
+  const canada = AI_SCENES.find((s) => s.id === 'ai-canada-maple');
+  const taroko = AI_SCENES.find((s) => s.id === 'ai-taroko-gorge');
+  assert.ok(kyoto && canada && taroko);
+  assert.equal(isAiSceneRoute(kyoto), true);
+  assert.equal(isAiSceneRoute(canada), true);
+  assert.equal(isAiSceneRoute(taroko), true);
+  assert.equal(canada.theme.particleStyle, 'maple');
+  assert.equal(taroko.theme.riverside, true);
+  assert.equal(isAiSceneRoute({ id: 'tokyo', videoId: 'abc' }), false);
+
+  // Pacer 20m ahead -> visible & smaller than when 2m ahead
+  const farAhead = computePacerProjection(-20);
+  const closeAhead = computePacerProjection(-2);
+  assert.equal(farAhead.visible, true);
+  assert.equal(closeAhead.visible, true);
+  assert.ok(closeAhead.scale > farAhead.scale);
+
+  // Runner well ahead of pacer (+10m) -> pacer fades out behind runner
+  const behind = computePacerProjection(10);
+  assert.equal(behind.visible, false);
 });

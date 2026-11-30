@@ -34,10 +34,29 @@ html, body {
 }
 
 #yt-player,
-#player-stage iframe {
+#player-stage iframe,
+.ai-scene-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border: 0;
+  display: block;
+}
+
+.route-card.ai-card {
+  border-color: rgba(244, 114, 182, 0.35);
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.12), rgba(56, 189, 248, 0.1));
+}
+
+.route-card.ai-card.active {
+  border-color: #f472b6;
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.25), rgba(56, 189, 248, 0.2));
+}
+
+.route-card.ai-card .route-card-tag {
+  background: rgba(244, 114, 182, 0.24);
+  color: #fbcfe8;
 }
 
 /* Prevents accidental clicks on YouTube iframe while letting HUD work */

@@ -3,17 +3,21 @@ import { SpeedMapper } from './speed-mapper.js';
 import { VirtualPacer } from './pacer.js';
 import { ActiveTimer } from './step-detector.js';
 import { MilestoneTracker } from './run-session.js';
+import { AI_SCENES, isAiSceneRoute } from './ai-scenes.js';
+import { AiSceneEngine } from './ai-scene-engine.js';
+import { AiAmbientAudio } from './ai-ambient-audio.js';
 
 const mapper = new SpeedMapper({ hysteresisSpm: 6, fixedRate: 1.0 });
 const pacer = new VirtualPacer({ enabled: true, targetSpm: 150, strideLengthM: 0.72 });
 const simActiveTimer = new ActiveTimer();
 const milestones = new MilestoneTracker(0);
+const aiAmbient = new AiAmbientAudio();
 
 const state = {
   unlocked: false,
   playerReady: false,
   player: null,
-  currentRoute: PRESET_ROUTES[0],
+  currentRoute: AI_SCENES[0],
   phoneCount: 0,
   isSimulating: false,
   simTimer: null,
@@ -36,6 +40,8 @@ const state = {
   lastRawSpm: 0,
   sfxAudioCtx: null,
   strideLengthM: 0.72,
+  lastPacerGapM: 0,
+  pacerGender: 'female',
 };
 
 // DOM Elements
@@ -81,7 +87,11 @@ const elReportTime = document.getElementById('report-time');
 const elReportPace = document.getElementById('report-pace');
 
 const elRouteDrawer = document.getElementById('route-drawer');
+const elAiSceneList = document.getElementById('ai-scene-list');
 const elRouteList = document.getElementById('route-list');
+const elYtPlayer = document.getElementById('yt-player');
+const elAiCanvas = document.getElementById('ai-scene-canvas');
+const aiEngine = new AiSceneEngine(elAiCanvas);
 const elSavedRouteList = document.getElementById('saved-route-list');
 const elSavedTagFilters = document.getElementById('saved-tag-filters');
 const elCustomInput = document.getElementById('custom-yt-input');
@@ -101,6 +111,7 @@ const elPacerAvatar = document.getElementById('pacer-avatar');
 const elPacerGapBadge = document.getElementById('pacer-gap-badge');
 const elPacerCoachTip = document.getElementById('pacer-coach-tip');
 const elPacerTargetSpm = document.getElementById('pacer-target-spm');
+const elBtnPacerGender = document.getElementById('btn-pacer-gender');
 const elBtnPacerMinus = document.getElementById('btn-pacer-minus');
 const elBtnPacerPlus = document.getElementById('btn-pacer-plus');
 const elBtnPacerBeat = document.getElementById('btn-pacer-beat');
@@ -144,6 +155,7 @@ function syncPacerMetronome(isRunning) {
 
 function renderPacer(telemetry) {
   const snap = pacer.update(telemetry);
+  state.lastPacerGapM = snap.gapM;
   elPacerTargetSpm.textContent = String(snap.targetSpm);
   elPacerGapBadge.textContent = snap.gapText;
   elPacerGapBadge.className = `pacer-gap-badge ${snap.status}`;
@@ -346,6 +358,19 @@ function cancelCountdown() {
   if (state.playerReady && state.player && !state.muted) {
     state.player.unMute();
   }
+  aiAmbient.setMuted(state.muted);
+  if (isAiSceneRoute(state.currentRoute)) {
+    aiEngine.setMotion({
+      spm: 0,
+      strideLengthM: state.strideLengthM,
+      pacerEnabled: pacer.enabled,
+      pacerGender: state.pacerGender,
+      pacerGapM: state.lastPacerGapM,
+      pacerTargetSpm: pacer.targetSpm,
+      isMoving: false,
+    });
+    aiAmbient.stop();
+  }
 }
 
 function renderCountdownTick(text, subText, isGo = false) {
@@ -413,8 +438,19 @@ function startRunCountdown() {
   elPauseBanner.classList.add('hidden');
   elTopBar.classList.add('dimmed');
 
-  // Play video muted during the 10-second warmup countdown
-  if (state.playerReady && state.player) {
+  // Play video or AI scene muted during the 10-second warmup countdown
+  if (isAiSceneRoute(state.currentRoute)) {
+    aiAmbient.setMuted(true);
+    aiEngine.setMotion({
+      spm: 120,
+      strideLengthM: state.strideLengthM,
+      pacerEnabled: pacer.enabled,
+      pacerGender: state.pacerGender,
+      pacerGapM: 0,
+      pacerTargetSpm: pacer.targetSpm,
+      isMoving: true,
+    });
+  } else if (state.playerReady && state.player) {
     state.player.mute();
     state.player.playVideo();
   }
@@ -434,10 +470,13 @@ function startRunCountdown() {
     clearInterval(state.countdownTimer);
     state.countdownTimer = null;
 
-    // Show "開始！" card, restore video audio unless user muted it, and activate counting
+    // Show "開始！" card, restore audio unless user muted it, and activate counting
     renderCountdownTick('開始！', '正式開跑，計步、計時與領跑員同步啟動', true);
     playCountdownBeep(0, true);
-    if (state.playerReady && state.player && !state.muted) {
+    if (isAiSceneRoute(state.currentRoute)) {
+      aiAmbient.setMuted(state.muted);
+      aiAmbient.start();
+    } else if (state.playerReady && state.player && !state.muted) {
       state.player.unMute();
     }
     state.sessionPhase = 'active';
@@ -646,7 +685,29 @@ async function deleteSavedRoute(id) {
   }
 }
 
+function renderAiSceneList() {
+  elAiSceneList.innerHTML = '';
+  for (const scene of AI_SCENES) {
+    const btn = document.createElement('button');
+    btn.className = `route-card ai-card ${state.currentRoute.id === scene.id ? 'active' : ''}`;
+    btn.innerHTML = `
+      <div class="route-card-top">
+        <span class="route-card-city">${scene.city}</span>
+        <span class="route-card-tag">${scene.tag}</span>
+      </div>
+      <div class="route-card-desc">${scene.description}</div>
+    `;
+    btn.addEventListener('click', () => {
+      aiAmbient.unlock();
+      loadRoute(scene);
+      elRouteDrawer.classList.add('hidden');
+    });
+    elAiSceneList.appendChild(btn);
+  }
+}
+
 function renderRouteList() {
+  renderAiSceneList();
   elRouteList.innerHTML = '';
   for (const route of PRESET_ROUTES) {
     const btn = document.createElement('button');
@@ -673,6 +734,43 @@ function loadRoute(route, options = {}) {
   elRouteSub.textContent = `${route.country} · ${route.tag}`;
   elErrorBanner.classList.add('hidden');
   renderRouteList();
+
+  if (isAiSceneRoute(route)) {
+    if (state.playerReady && state.player?.pauseVideo) {
+      state.player.pauseVideo();
+    }
+    elYtPlayer.classList.add('hidden');
+    elAiCanvas.classList.remove('hidden');
+    aiAmbient.setStyle(route.musicStyle || 'kyoto');
+    aiEngine.loadScene(route);
+    aiEngine.start();
+    const isActiveRunning = state.unlocked && state.sessionPhase === 'active' && state.lastTelemetry.spm > 0;
+    aiEngine.setMotion({
+      spm: isActiveRunning ? state.lastTelemetry.spm : 0,
+      strideLengthM: state.strideLengthM,
+      pacerEnabled: pacer.enabled,
+      pacerGender: state.pacerGender,
+      pacerGapM: state.lastPacerGapM,
+      pacerTargetSpm: pacer.targetSpm,
+      isMoving: isActiveRunning,
+    });
+    if (isActiveRunning) {
+      aiAmbient.setMuted(state.muted);
+      aiAmbient.start();
+    } else {
+      aiAmbient.stop();
+      if (state.unlocked && state.sessionPhase !== 'active') {
+        elPauseBanner.classList.remove('hidden');
+      }
+    }
+    return;
+  }
+
+  // Switch back to YouTube mode
+  aiEngine.stop();
+  aiAmbient.stop();
+  elAiCanvas.classList.add('hidden');
+  elYtPlayer.classList.remove('hidden');
 
   if (state.playerReady && state.player) {
     if (options.autoPlay) {
@@ -731,14 +829,40 @@ function applyTelemetry(data) {
   elHudDistance.textContent = distanceKm;
   const formattedTime = formatTime(elapsedSec);
   elHudTime.textContent = formattedTime;
-  elHudRate.textContent = decision.shouldPlay ? `${decision.rate.toFixed(2)}x` : '0.00x';
+  const isAiMode = isAiSceneRoute(state.currentRoute);
+  elHudRate.textContent = decision.shouldPlay ? (isAiMode ? '動態' : `${decision.rate.toFixed(2)}x`) : '0.00x';
 
   elCornerSteps.textContent = steps.toLocaleString();
   elCornerDistance.textContent = distanceKm;
   elCornerTime.textContent = formattedTime;
 
-  if (!state.unlocked || !state.playerReady || !state.player) {
+  if (!state.unlocked || (!isAiMode && (!state.playerReady || !state.player))) {
     setRunningDisplayMode(false);
+    return;
+  }
+
+  if (isAiMode) {
+    aiEngine.setMotion({
+      spm: decision.shouldPlay ? spm : 0,
+      strideLengthM: state.strideLengthM,
+      pacerEnabled: pacer.enabled,
+      pacerGender: state.pacerGender,
+      pacerGapM: state.lastPacerGapM,
+      pacerTargetSpm: pacer.targetSpm,
+      isMoving: decision.shouldPlay,
+    });
+    if (decision.shouldPlay) {
+      elPauseBanner.classList.add('hidden');
+      elTopBar.classList.add('dimmed');
+      setRunningDisplayMode(true);
+      aiAmbient.setMuted(state.muted);
+      aiAmbient.start();
+    } else {
+      elPauseBanner.classList.remove('hidden');
+      elTopBar.classList.remove('dimmed');
+      setRunningDisplayMode(false);
+      aiAmbient.stop();
+    }
     return;
   }
 
@@ -769,10 +893,11 @@ function applyTelemetry(data) {
 // YouTube IFrame API Loader (avoids race condition with deferred ES module scripts)
 function initYouTubePlayer() {
   if (state.player) return;
+  const initialYtId = isAiSceneRoute(state.currentRoute) ? PRESET_ROUTES[0].videoId : state.currentRoute.videoId;
   state.player = new window.YT.Player('yt-player', {
     width: '100%',
     height: '100%',
-    videoId: state.currentRoute.videoId,
+    videoId: initialYtId,
     playerVars: {
       autoplay: 0,
       controls: 0,
@@ -787,9 +912,11 @@ function initYouTubePlayer() {
     events: {
       onReady: () => {
         state.playerReady = true;
-        elRouteTitle.textContent = state.currentRoute.city;
-        elRouteSub.textContent = `${state.currentRoute.country} · ${state.currentRoute.tag}`;
-        elErrorBanner.classList.add('hidden');
+        if (!isAiSceneRoute(state.currentRoute)) {
+          elRouteTitle.textContent = state.currentRoute.city;
+          elRouteSub.textContent = `${state.currentRoute.country} · ${state.currentRoute.tag}`;
+          elErrorBanner.classList.add('hidden');
+        }
       },
       onStateChange: (evt) => {
         if (evt.data === window.YT?.PlayerState?.ENDED) {
@@ -915,8 +1042,9 @@ function unlockExperience() {
   elStartCard.classList.add('hidden');
   elPauseBanner.classList.remove('hidden');
   ensureSfxAudioContext();
+  aiAmbient.unlock();
 
-  if (state.playerReady && state.player) {
+  if (!isAiSceneRoute(state.currentRoute) && state.playerReady && state.player) {
     // Brief mute play+pause unlocks YouTube audio & playback on user gesture
     state.player.unMute();
     state.player.playVideo();
@@ -1037,6 +1165,25 @@ elBtnPacer.addEventListener('click', () => {
   syncPacerMetronome(state.lastTelemetry.spm > 0, true);
 });
 
+elBtnPacerGender.addEventListener('click', () => {
+  state.pacerGender = state.pacerGender === 'female' ? 'male' : 'female';
+  const isMale = state.pacerGender === 'male';
+  elBtnPacerGender.textContent = isMale ? '👨 男領跑員' : '👩 女領跑員';
+  elPacerAvatar.textContent = isMale ? '🏃‍♂️' : '🏃‍♀️';
+  if (isAiSceneRoute(state.currentRoute)) {
+    const isActiveRunning = state.unlocked && state.sessionPhase === 'active' && state.lastTelemetry.spm > 0;
+    aiEngine.setMotion({
+      spm: isActiveRunning ? state.lastTelemetry.spm : 0,
+      strideLengthM: state.strideLengthM,
+      pacerEnabled: pacer.enabled,
+      pacerGender: state.pacerGender,
+      pacerGapM: state.lastPacerGapM,
+      pacerTargetSpm: pacer.targetSpm,
+      isMoving: isActiveRunning,
+    });
+  }
+});
+
 elBtnPacerMinus.addEventListener('click', () => {
   pacer.adjustTargetSpm(-5);
   renderPacer(state.lastTelemetry);
@@ -1066,13 +1213,13 @@ document.getElementById('btn-fullscreen').addEventListener('click', () => {
 });
 
 elBtnMute.addEventListener('click', () => {
-  if (!state.playerReady || !state.player) return;
   state.muted = !state.muted;
+  aiAmbient.setMuted(state.muted);
   if (state.muted) {
-    state.player.mute();
+    if (state.playerReady && state.player) state.player.mute();
     elBtnMute.textContent = '🔇';
   } else {
-    state.player.unMute();
+    if (state.playerReady && state.player) state.player.unMute();
     elBtnMute.textContent = '🔊';
   }
 });
@@ -1103,6 +1250,7 @@ window.addEventListener('keydown', (e) => {
 // Init
 updateGoalUnitDisplay();
 renderRouteList();
+loadRoute(state.currentRoute);
 fetchSavedRoutes();
 updateConnectionBadge();
 renderPacer(state.lastTelemetry);
