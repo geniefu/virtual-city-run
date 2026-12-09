@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual City Run v2.2.1 — 居家虛擬城市跑步</title>
+  <link rel="stylesheet" href="/css/tv.css?v=21" />
+</head>
+<body>
+  <!-- Fullscreen YouTube Video Background -->
+  <div id="player-stage">
+    <div id="yt-stage-wrap" class="yt-stage-wrap">
+      <div id="yt-player"></div>
+    </div>
+    <div id="player-click-shield"></div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header id="top-bar" class="glass-bar">
+    <div class="brand-group">
+      <div class="brand-logo">RUN<span>TV</span></div>
+      <div class="route-meta">
+        <div id="current-route-title" class="route-title">載入路線中...</div>
+        <div id="current-route-sub" class="route-sub">YouTube 4K 實景控速模式</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <div id="phone-status-pill" class="status-pill offline">
+        <span class="dot"></span>
+        <span id="phone-status-text">等待 iPhone 連線</span>
+      </div>
+      <select id="goal-select" class="goal-select" title="設定本次跑步目標距離">
+        <option value="0">🎯 目標：自由</option>
+        <option value="3">🎯 目標：3 km</option>
+        <option value="5">🎯 目標：5 km</option>
+        <option value="6">🎯 目標：6 km</option>
+        <option value="10">🎯 目標：10 km</option>
+      </select>
+      <select id="stride-select" class="goal-select" title="設定個人步幅（公尺/步，與手機同步）">
+        <option value="0.55">📏 步幅：0.55 m</option>
+        <option value="0.60">📏 步幅：0.60 m</option>
+        <option value="0.65">📏 步幅：0.65 m</option>
+        <option value="0.70">📏 步幅：0.70 m</option>
+        <option value="0.72" selected>📏 步幅：0.72 m</option>
+        <option value="0.75">📏 步幅：0.75 m</option>
+        <option value="0.80">📏 步幅：0.80 m</option>
+        <option value="0.85">📏 步幅：0.85 m</option>
+        <option value="0.90">📏 步幅：0.90 m</option>
+        <option value="0.95">📏 步幅：0.95 m</option>
+        <option value="1.00">📏 步幅：1.00 m</option>
+        <option value="1.05">📏 步幅：1.05 m</option>
+        <option value="1.10">📏 步幅：1.10 m</option>
+      </select>
+      <select id="weight-select" class="goal-select" title="設定體重（計算消耗卡路里，與手機同步）">
+        <option value="40">⚖️ 體重：40 kg</option>
+        <option value="45">⚖️ 體重：45 kg</option>
+        <option value="50">⚖️ 體重：50 kg</option>
+        <option value="55">⚖️ 體重：55 kg</option>
+        <option value="60">⚖️ 體重：60 kg</option>
+        <option value="65" selected>⚖️ 體重：65 kg</option>
+        <option value="70">⚖️ 體重：70 kg</option>
+        <option value="75">⚖️ 體重：75 kg</option>
+        <option value="80">⚖️ 體重：80 kg</option>
+        <option value="85">⚖️ 體重：85 kg</option>
+        <option value="90">⚖️ 體重：90 kg</option>
+        <option value="95">⚖️ 體重：95 kg</option>
+        <option value="100">⚖️ 體重：100 kg</option>
+        <option value="110">⚖️ 體重：110 kg</option>
+      </select>
+      <button id="btn-pacer" class="action-btn active" title="顯示或隱藏虛擬領跑員">🏃 領跑員</button>
+      <button id="btn-music" class="action-btn" title="設定 YouTube 跑步音樂或播放清單">🎵 音樂</button>
+      <button id="btn-sim" class="action-btn" title="免連手機直接模擬跑步 (空白鍵)">🧪 模擬跑步</button>
+      <button id="btn-history" class="action-btn" title="查看跑步歷史紀錄與匯出 CSV">📊 紀錄</button>
+      <button id="btn-routes" class="action-btn">🗺️ 切換城市</button>
+      <button id="btn-qr" class="action-btn primary">📱 手機配對</button>
+      <button id="btn-fullscreen" class="action-btn" title="切換全螢幕">⛶ 全螢幕</button>
+    </div>
+  </header>
+
+  <!-- Center Overlay: Start Unlock / Pause Prompt / Error Banner -->
+  <div id="center-overlay">
+    <div id="start-card" class="center-card">
+      <div class="badge">HOME VIRTUAL RUN</div>
+      <h1>準備好出發了嗎？</h1>
+      <p>點擊下方按鈕解鎖影片音效，接著用 iPhone 掃描配對並原地開跑，畫面就會隨著你的步伐前進！</p>
+      <div class="center-actions">
+        <button id="btn-unlock-start" class="hero-btn">▶ 進入跑步準備狀態</button>
+        <button id="btn-open-qr-hero" class="hero-btn secondary">📱 顯示手機配對 QR Code</button>
+      </div>
+    </div>
+
+    <div id="pause-banner" class="pause-banner hidden">
+      <div class="pause-icon">⏸</div>
+      <div>
+        <div class="pause-title">暫停中</div>
+        <div class="pause-desc">開始原地踏步或慢跑，畫面將自動前進（或按空白鍵測試）</div>
+      </div>
+    </div>
+
+    <div id="error-banner" class="error-banner hidden">
+      <div id="error-text">此影片無法嵌入播放，請切換其他路線或貼上新的 YouTube 網址。</div>
+      <button id="btn-error-routes" class="action-btn primary">切換路線</button>
+    </div>
+
+    <!-- 10-Second Start Countdown & GO Card -->
+    <div id="countdown-overlay" class="countdown-overlay hidden" aria-live="assertive">
+      <div id="countdown-number" class="countdown-number">10</div>
+      <div id="countdown-sub" class="countdown-sub">準備起跑，倒數結束後開始計步與計時</div>
+    </div>
+
+    <!-- Goal Reached Celebration Card -->
+    <div id="celebration-card" class="celebration-card hidden" aria-live="assertive">
+      <div class="celebration-emoji">🎆 🎉 🎊</div>
+      <div class="celebration-title">恭喜達標！</div>
+      <div id="celebration-sub" class="celebration-sub">已完成本次目標，影片將繼續播放</div>
+    </div>
+
+    <!-- 1km / Goal Progress Report Card (10s) -->
+    <div id="progress-report-card" class="progress-report-card hidden" aria-live="polite">
+      <div class="report-badge">📊 進度報告</div>
+      <div class="report-grid">
+        <div class="report-row">
+          <span class="report-label">已完成</span>
+          <strong id="report-km" class="report-val accent">1 km</strong>
+        </div>
+        <div class="report-row">
+          <span class="report-label">進行時間</span>
+          <strong id="report-time" class="report-val">0小時6分</strong>
+        </div>
+        <div class="report-row">
+          <span class="report-label">平均速率</span>
+          <strong id="report-pace" class="report-val">6.0分/公里</strong>
+        </div>
+        <div class="report-row">
+          <span class="report-label">🔥 消耗熱量</span>
+          <strong id="report-calories" class="report-val cal">0 kcal</strong>
+        </div>
+      </div>
+      <div id="report-saved-badge" class="report-saved-badge">💾 已自動記錄至跑步紀錄</div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Fireworks & Confetti Canvas -->
+  <canvas id="celebration-canvas" class="celebration-canvas hidden"></canvas>
+
+  <!-- Running Mode: Four-Corner Big Circular Gauges -->
+  <div id="running-corners" class="running-corners hidden" aria-label="跑步即時大字儀表">
+    <div class="corner-circle corner-tl metric-dist-cal">
+      <div class="circle-stack-block">
+        <div class="circle-label">距離</div>
+        <div class="circle-inline-val">
+          <span id="corner-distance" class="circle-value-dual">0.00</span>
+          <span id="corner-distance-unit" class="circle-unit-dual">km</span>
+        </div>
+      </div>
+      <div class="circle-stack-divider"></div>
+      <div class="circle-stack-block">
+        <div class="circle-label">🔥 卡路里</div>
+        <div class="circle-inline-val">
+          <span id="corner-calories" class="circle-value-dual cal">0</span>
+          <span class="circle-unit-dual">kcal</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="corner-circle corner-tr metric-steps">
+      <div class="circle-label">總步數</div>
+      <div id="corner-steps" class="circle-value">0</div>
+      <div class="circle-unit">步</div>
+    </div>
+
+    <div class="corner-circle corner-bl metric-time">
+      <div class="circle-label">時間</div>
+      <div id="corner-time" class="circle-value">00:00</div>
+      <div class="circle-unit">運動計時</div>
+    </div>
+
+    <div id="corner-pacer-card" class="corner-circle corner-br metric-pacer on_pace">
+      <div class="circle-label">領跑員距離</div>
+      <div id="corner-pacer-main" class="pacer-circle-main pos-left">
+        <span class="pacer-runner-icon" aria-hidden="true">🏃</span>
+        <span id="corner-pacer-gap" class="circle-value">0m</span>
+      </div>
+      <div id="corner-pacer-status" class="circle-unit">並駕齊驅</div>
+    </div>
+  </div>
+
+  <!-- Multi-Runner Mode (2~6 Phones): 3 Cards Left + 3 Cards Right -->
+  <div id="multi-runner-board" class="multi-runner-board hidden" aria-label="多人即時跑步資訊卡片">
+    <div id="multi-col-left" class="multi-col multi-col-left"></div>
+    <div id="multi-col-right" class="multi-col multi-col-right"></div>
+  </div>
+
+  <!-- Virtual Pacer Overlay -->
+  <section id="pacer-panel" class="pacer-panel" aria-label="虛擬領跑員">
+    <div class="pacer-header">
+      <div class="pacer-title-group">
+        <span class="pacer-avatar" id="pacer-avatar">🏃</span>
+        <div>
+          <div class="pacer-name">虛擬領跑員 <span id="pacer-gap-badge" class="pacer-gap-badge idle">準備出發</span></div>
+          <div id="pacer-coach-tip" class="pacer-coach-tip">目標 150 SPM，開跑後領跑員將同步出發</div>
+        </div>
+      </div>
+
+      <div class="pacer-controls">
+        <button id="btn-pacer-gender" class="pacer-mini-btn active" title="切換女／男虛擬領跑員造型">👩 女領跑員</button>
+        <button id="btn-pacer-minus" class="pacer-mini-btn" title="降低目標步頻 5 SPM">−5</button>
+        <div class="pacer-target-readout">
+          <span id="pacer-target-spm">150</span>
+          <small>SPM</small>
+        </div>
+        <button id="btn-pacer-plus" class="pacer-mini-btn" title="提高目標步頻 5 SPM">+5</button>
+        <button id="btn-pacer-beat" class="pacer-mini-btn beat-btn" title="開啟/關閉領跑節拍器音效">🔕 節拍</button>
+      </div>
+    </div>
+
+    <div class="pacer-track-wrap">
+      <div class="pacer-track-line">
+        <div class="pacer-track-center"></div>
+        <div id="pacer-marker-pacer" class="track-marker pacer-marker" style="left: 50%;">
+          <span class="marker-icon">🏃</span>
+          <span class="marker-label">領跑員</span>
+        </div>
+        <div id="pacer-marker-user" class="track-marker user-marker" style="left: 50%;">
+          <span class="marker-icon">⚡</span>
+          <span class="marker-label">你</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom Sports HUD -->
+  <footer id="hud-bar" class="glass-hud">
+    <div class="hud-metric highlight">
+      <div class="metric-label">步頻 CADENCE</div>
+      <div class="metric-value-row">
+        <span id="hud-spm" class="metric-value">0</span>
+        <span class="metric-unit">SPM</span>
+      </div>
+      <div id="hud-zone" class="zone-tag">暫停中</div>
+    </div>
+
+    <div class="hud-divider"></div>
+
+    <div class="hud-metric">
+      <div class="metric-label">總步數 STEPS</div>
+      <div class="metric-value-row">
+        <span id="hud-steps" class="metric-value">0</span>
+        <span class="metric-unit">步</span>
+      </div>
+    </div>
+
+    <div class="hud-metric">
+      <div class="metric-label">預估距離 DIST</div>
+      <div class="metric-value-row">
+        <span id="hud-distance" class="metric-value">0.00</span>
+        <span class="metric-unit">km</span>
+      </div>
+    </div>
+
+    <div class="hud-metric">
+      <div class="metric-label">消耗熱量 KCAL</div>
+      <div class="metric-value-row">
+        <span id="hud-calories" class="metric-value cal">0</span>
+        <span class="metric-unit">kcal</span>
+      </div>
+    </div>
+
+    <div class="hud-metric">
+      <div class="metric-label">運動時間 TIME</div>
+      <div class="metric-value-row">
+        <span id="hud-time" class="metric-value">00:00</span>
+      </div>
+    </div>
+
+    <div class="hud-metric">
+      <div class="metric-label">影片倍速 SPEED</div>
+      <div class="metric-value-row">
+        <span id="hud-rate" class="metric-value accent">1.00x</span>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <button id="btn-mute" class="icon-btn" title="切換 4K 影片原聲靜音（與 YouTube 音樂獨立）">🔊</button>
+      <button id="btn-music-toggle" class="icon-btn active-music" title="切換 YouTube 音樂開關（與 4K 影片原聲獨立）">🎵</button>
+      <button id="btn-reset" class="icon-btn" title="重置本次紀錄">↺</button>
+    </div>
+  </footer>
+
+  <!-- Route Selector Drawer -->
+  <aside id="route-drawer" class="drawer hidden">
+    <div class="drawer-header">
+      <h2>🗺️ 選擇城市路線</h2>
+      <button id="btn-close-routes" class="close-btn">✕</button>
+    </div>
+
+    <div class="custom-url-box">
+      <label for="custom-yt-input">貼上 YouTube 影片網址並收藏</label>
+      <input
+        id="custom-yt-input"
+        class="drawer-input"
+        type="text"
+        placeholder="https://www.youtube.com/watch?v=..."
+        autocomplete="off"
+      />
+      <input
+        id="custom-yt-title"
+        class="drawer-input"
+        type="text"
+        placeholder="影片名稱（選填，例如：沖繩海邊晨跑）"
+        autocomplete="off"
+      />
+      <input
+        id="custom-yt-tags"
+        class="drawer-input"
+        type="text"
+        placeholder="標籤（用逗號分隔，例如：海邊, 4K, 晨跑）"
+        autocomplete="off"
+      />
+      <div class="quick-tags" id="quick-tags">
+        <button type="button" class="quick-tag-chip" data-tag="4K">+ 4K</button>
+        <button type="button" class="quick-tag-chip" data-tag="海邊">+ 海邊</button>
+        <button type="button" class="quick-tag-chip" data-tag="夜景">+ 夜景</button>
+        <button type="button" class="quick-tag-chip" data-tag="森林">+ 森林</button>
+        <button type="button" class="quick-tag-chip" data-tag="城市">+ 城市</button>
+        <button type="button" class="quick-tag-chip" data-tag="雨天">+ 雨天</button>
+      </div>
+      <div class="custom-url-actions">
+        <button id="btn-save-custom" class="action-btn primary">⭐ 儲存並播放</button>
+        <button id="btn-load-custom" class="action-btn">▶ 僅載入</button>
+      </div>
+      <a
+        class="yt-search-link"
+        href="https://www.youtube.com/results?search_query=4k+virtual+treadmill+run+city"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        🔎 去 YouTube 找更多 4K 城市實景慢跑影片 ↗
+      </a>
+    </div>
+
+    <div id="saved-routes-section" class="saved-routes-section">
+      <div class="drawer-section-title">⭐ 我的收藏路線</div>
+      <div id="saved-tag-filters" class="tag-filter-bar"></div>
+      <div id="saved-route-list" class="route-list"></div>
+    </div>
+
+    <div class="drawer-section-header">
+      <div class="drawer-section-title">🎬 預設路線清單</div>
+      <button id="btn-reset-presets" type="button" class="mini-reset-btn hidden" title="恢復全部預設路線影片">↺ 恢復預設</button>
+    </div>
+    <div id="route-list" class="route-list"></div>
+  </aside>
+
+  <!-- Hidden Background YouTube Music IFrame Container (stays alive when music modal closes) -->
+  <div class="yt-music-host" aria-hidden="true">
+    <div id="yt-music-player"></div>
+  </div>
+
+  <!-- YouTube Music Box Modal -->
+  <div id="music-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card music-modal-card">
+      <div class="modal-header">
+        <h2>🎵 YouTube 跑步音樂盒</h2>
+        <button id="btn-close-music" class="close-btn">✕</button>
+      </div>
+
+      <div class="music-box-body">
+        <div id="yt-music-status" class="music-status-banner">
+          尚未設定 YouTube 音樂連結（可貼單曲影片或整份播放清單網址）
+        </div>
+
+        <label class="music-field-label" for="yt-music-url-input">貼上 YouTube 音樂影片或播放清單網址</label>
+        <div class="music-form-stack">
+          <input
+            id="yt-music-url-input"
+            class="drawer-input"
+            type="text"
+            placeholder="https://www.youtube.com/watch?v=... 或 playlist?list=..."
+            autocomplete="off"
+          />
+          <input
+            id="yt-music-title-input"
+            class="drawer-input"
+            type="text"
+            placeholder="音樂名稱（選填，例如：160 BPM 熱血跑步歌單）"
+            autocomplete="off"
+          />
+          <div class="custom-url-actions">
+            <button id="btn-save-music-item" type="button" class="action-btn primary">⭐ 儲存至清單並載入</button>
+            <button id="btn-save-music-url" type="button" class="action-btn">▶ 僅載入</button>
+          </div>
+        </div>
+
+        <div class="music-list-section">
+          <div class="music-list-header">
+            <span>🎶 我的音樂清單</span>
+            <span id="yt-music-list-count" class="music-list-count">0 首</span>
+          </div>
+          <div id="yt-music-list" class="music-list"></div>
+        </div>
+
+        <div class="music-controls-grid">
+          <button id="btn-music-modal-toggle" type="button" class="action-btn primary">🎵 音樂開關：開啟</button>
+          <button id="btn-music-prev" type="button" class="action-btn" title="播放清單上一首">⏮ 上一首</button>
+          <button id="btn-music-next" type="button" class="action-btn" title="播放清單下一首">⏭ 下一首</button>
+        </div>
+
+        <div class="music-volume-row">
+          <label for="yt-music-volume">🎚️ 音樂音量：<strong id="yt-music-volume-val">80%</strong></label>
+          <input id="yt-music-volume" type="range" min="0" max="100" step="5" value="80" />
+        </div>
+
+        <div class="music-tips">
+          • <strong>自動同步跑步狀態</strong>：開跑自動播放，暫停休息時音樂也自動暫停。<br />
+          • <strong>雙軌獨立靜音</strong>：4K 實景影片原聲（🔊）與 YouTube 音樂（🎵）開關完全獨立互不影響。
+        </div>
+
+        <a
+          class="yt-search-link"
+          href="https://www.youtube.com/results?search_query=running+workout+music+playlist+160+bpm"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          🔎 去 YouTube 找熱血跑步歌單／電音 Mix ↗
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Run History Modal -->
+  <div id="history-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card history-modal-card">
+      <div class="modal-header">
+        <h2>📊 跑步歷史紀錄</h2>
+        <button id="btn-close-history" class="close-btn">✕</button>
+      </div>
+
+      <div class="history-summary-grid">
+        <div class="history-stat-box">
+          <span class="history-stat-label">總跑步次數</span>
+          <strong id="hist-total-runs" class="history-stat-val">0 次</strong>
+        </div>
+        <div class="history-stat-box">
+          <span class="history-stat-label">累計距離</span>
+          <strong id="hist-total-km" class="history-stat-val accent">0.00 km</strong>
+        </div>
+        <div class="history-stat-box">
+          <span class="history-stat-label">累計時間</span>
+          <strong id="hist-total-time" class="history-stat-val">0小時0分</strong>
+        </div>
+        <div class="history-stat-box">
+          <span class="history-stat-label">累計消耗熱量</span>
+          <strong id="hist-total-kcal" class="history-stat-val cal">0 kcal</strong>
+        </div>
+      </div>
+
+      <div class="history-date-bar">
+        <div class="history-date-controls">
+          <label for="history-date-input">📅 依日期查詢：</label>
+          <input id="history-date-input" class="history-date-input" type="date" />
+          <button id="btn-history-today" type="button" class="action-btn">今天</button>
+          <button id="btn-history-all" type="button" class="action-btn">全部日期</button>
+        </div>
+        <div id="history-date-chips" class="history-date-chips"></div>
+      </div>
+
+      <div class="history-toolbar">
+        <span id="history-hint-text" class="history-hint">每日歸零記錄：自動記錄或手機手動更新（手動更新優先，不重複）</span>
+        <div class="history-toolbar-actions">
+          <button id="btn-run-ai-analysis" type="button" class="action-btn ai-gemini-btn" title="使用綁定的 Gemini API Key 直接產生 AI 跑步分析與建議報告">✨ AI 立即分析</button>
+          <button id="btn-open-ai-settings" type="button" class="action-btn" title="綁定 Gemini API Key 與設定每週日 06:00 Email 週報">⚙️ AI / 週報設定</button>
+          <button id="btn-copy-ai-prompt" type="button" class="action-btn ai-coach-btn" title="一鍵複製跑步數據與 AI 教練提示詞，手動貼到 Gemini / ChatGPT 分析">🤖 複製提示詞</button>
+          <a id="btn-export-history-csv" class="action-btn primary" href="/api/history/export.csv" download="virtual-city-run-history.csv">⬇️ 匯出 CSV</a>
+          <button id="btn-refresh-history" type="button" class="action-btn">🔄 重新整理</button>
+          <button id="btn-clear-history" type="button" class="action-btn danger">🗑️ 清空</button>
+        </div>
+      </div>
+
+      <!-- Gemini AI Analysis Report Panel -->
+      <div id="ai-report-panel" class="ai-report-panel hidden">
+        <div class="ai-report-header">
+          <div>
+            <div class="ai-report-title">✨ Gemini AI 跑步教練分析報告</div>
+            <div id="ai-report-meta" class="ai-report-meta"></div>
+          </div>
+          <div class="ai-report-actions">
+            <button id="btn-copy-ai-report" type="button" class="action-btn">📋 複製報告</button>
+            <button id="btn-close-ai-report" type="button" class="action-btn">✕ 收合</button>
+          </div>
+        </div>
+        <div id="ai-report-body" class="ai-report-body"></div>
+      </div>
+
+      <div id="history-list" class="history-list"></div>
+    </div>
+  </div>
+
+  <!-- AI & Weekly Email Report Settings Modal -->
+  <div id="ai-settings-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card ai-settings-modal-card">
+      <div class="modal-header">
+        <h2>⚙️ Gemini AI 與每週 Email 週報設定</h2>
+        <button id="btn-close-ai-settings" class="close-btn">✕</button>
+      </div>
+
+      <div class="ai-settings-body">
+        <!-- Section 1: Gemini API Key -->
+        <div class="ai-settings-section">
+          <div class="ai-section-head">
+            <h3>🔑 Gemini API Key 綁定</h3>
+            <span id="ai-key-status-badge" class="ai-status-badge off">尚未綁定</span>
+          </div>
+          <div class="ai-field-row">
+            <label for="ai-gemini-key-input">Gemini API Key（僅安全儲存於本機伺服器）</label>
+            <div class="ai-key-input-row">
+              <input
+                id="ai-gemini-key-input"
+                class="drawer-input"
+                type="password"
+                placeholder="貼上您的 Gemini API Key（例如 AIza...）"
+                autocomplete="off"
+              />
+              <button id="btn-clear-gemini-key" type="button" class="action-btn danger hidden">解除綁定</button>
+            </div>
+          </div>
+          <div class="ai-field-row">
+            <label for="ai-gemini-model-select">AI 分析模型（Gemini 4 / 3.5）</label>
+            <select id="ai-gemini-model-select" class="drawer-input">
+              <option value="gemini-4-hydrogen">gemini-4-hydrogen（預設：均衡，尖峰時自動備援 3.5 Flash Lite）</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推薦極速：1 秒內回應、最穩定）</option>
+              <option value="gemini-4-neon">gemini-4-neon（高階深度分析）</option>
+              <option value="gemini-4-carbon">gemini-4-carbon（旗艦推理分析）</option>
+            </select>
+          </div>
+          <div class="ai-helper-note">
+            尚未取得金鑰？前往 <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio 免費申請 Gemini API Key ↗</a>
+          </div>
+        </div>
+
+        <!-- Section 2: Weekly Sunday 06:00 Gmail Report -->
+        <div class="ai-settings-section">
+          <div class="ai-section-head">
+            <h3>📧 每週日 06:00 自動寄送週報（Gmail）</h3>
+            <span id="ai-schedule-next" class="ai-schedule-pill">下次排程：讀取中...</span>
+          </div>
+          <label class="ai-checkbox-row">
+            <input id="ai-weekly-enabled" type="checkbox" />
+            <span>啟用每週日早上 06:00 自動寄送「當週運動記錄分析報告」到 Email</span>
+          </label>
+          <div class="ai-smtp-auth-grid">
+            <div class="ai-field-row">
+              <label for="ai-smtp-user">Gmail 信箱（寄件帳號）</label>
+              <input id="ai-smtp-user" class="drawer-input" type="email" placeholder="your-name@gmail.com" autocomplete="off" />
+            </div>
+            <div class="ai-field-row">
+              <label for="ai-smtp-pass">Gmail 16 碼應用程式密碼</label>
+              <input id="ai-smtp-pass" class="drawer-input" type="password" placeholder="16 碼應用程式密碼（留空維持原密碼）" autocomplete="off" />
+            </div>
+          </div>
+          <label class="ai-checkbox-row">
+            <input id="ai-send-to-self" type="checkbox" checked />
+            <span>寄給自己（收件人自動同寄件者 Gmail）</span>
+          </label>
+          <div id="ai-recipient-row" class="ai-field-row hidden">
+            <label for="ai-recipient-email">其他收件人 Email 信箱</label>
+            <input
+              id="ai-recipient-email"
+              class="drawer-input"
+              type="email"
+              placeholder="other-email@gmail.com"
+              autocomplete="off"
+            />
+          </div>
+          <div class="ai-helper-note">
+            💡 僅使用 Gmail 安全寄送（<code>smtp.gmail.com:587 STARTTLS</code>）。請先開啟 Google 帳戶「兩步驟驗證」，再前往 <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">Google 應用程式密碼 ↗</a> 建立 16 碼密碼並貼上。
+          </div>
+          <div id="ai-weekly-last-status" class="ai-last-status"></div>
+        </div>
+
+        <div id="ai-settings-feedback" class="ai-settings-feedback hidden"></div>
+
+        <div class="ai-settings-footer">
+          <button id="btn-save-ai-settings" type="button" class="action-btn primary">💾 儲存設定</button>
+          <button id="btn-send-weekly-test" type="button" class="action-btn ai-gemini-btn">📧 立即寄送本週報告</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Pairing Modal -->
+  <div id="qr-modal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📱 配對 iPhone 計步遙控器</h2>
+        <button id="btn-close-qr" class="close-btn">✕</button>
+      </div>
+
+      <div class="qr-body">
+        <div class="qr-frame">
+          <img id="qr-image" alt="配對 QR Code" />
+        </div>
+        <div class="qr-info">
+          <div class="nic-row">
+            <label for="nic-select">電腦區網 IP：</label>
+            <select id="nic-select"></select>
+          </div>
+          <div id="qr-url" class="qr-url">讀取中...</div>
+
+          <ol class="qr-steps">
+            <li>確認 <strong>iPhone 與這台電腦連在同一個 Wi-Fi</strong>。</li>
+            <li>用 iPhone 相機掃描左側 QR Code 開啟 Safari。</li>
+            <li>首次連線會出現「此連線非私人連線」警告，點選 <strong>顯示詳細資訊 → 參訪此網站</strong>（本機區網專用自簽憑證）。</li>
+            <li>點選 <strong>啟用感測器並開始計步</strong>，即可放口袋開跑！</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/tv.js?v=50"></script>
+</body>
+</html>

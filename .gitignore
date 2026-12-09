@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Auto-generated local TLS certificates (NEVER commit private keys!)
+certs/
+
+# Local user favorites & runtime data
+data/
+
+# Packaged portable builds & ZIP releases (upload ZIP to GitHub Releases instead)
+dist/
+
+# Raw uncompressed local screenshots
+pic/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log

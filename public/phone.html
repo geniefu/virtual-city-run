@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>計步遙控器 — Virtual City Run v2.2.1</title>
+  <link rel="stylesheet" href="/css/phone.css?v=9" />
+</head>
+<body>
+  <main class="phone-app">
+    <header class="phone-header">
+      <div class="title-row">
+        <h1>RUN<span>PHONE</span></h1>
+        <div id="ws-badge" class="ws-badge offline">
+          <span class="dot"></span>
+          <span id="ws-text">連線中...</span>
+        </div>
+      </div>
+      <div id="wakelock-hint" class="sub-hint">保持螢幕喚醒中：等待啟動</div>
+      <div class="runner-profile-row">
+        <span id="runner-color-dot" class="runner-color-dot"></span>
+        <input
+          id="runner-name-input"
+          class="runner-name-input"
+          type="text"
+          maxlength="16"
+          placeholder="輸入你的跑者名稱（例：小明）"
+          autocomplete="off"
+        />
+        <span id="runner-pacer-badge" class="runner-pacer-badge hidden">👑 領跑員</span>
+      </div>
+    </header>
+
+    <!-- Big Live Cadence Card -->
+    <section class="cadence-card">
+      <div class="spm-label">即時步頻 CADENCE</div>
+      <div id="phone-spm" class="spm-value">0</div>
+      <div class="spm-unit">SPM (步/分鐘)</div>
+
+      <div class="accel-meter-wrap" title="即時加速度晃動強度">
+        <div id="accel-bar" class="accel-bar"></div>
+      </div>
+
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <span class="mini-label">總步數</span>
+          <span id="phone-steps" class="mini-val">0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">距離 (km)</span>
+          <span id="phone-dist" class="mini-val">0.00</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">時間</span>
+          <span id="phone-time" class="mini-val">00:00</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-label">🔥 熱量</span>
+          <span id="phone-calories" class="mini-val cal">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Controls -->
+    <section class="controls-stack">
+      <button id="btn-start-sensor" class="primary-btn">▶ 啟用感測器並開始計步</button>
+      <button id="btn-manual-sync" class="manual-sync-btn">📤 手動更新紀錄到電腦端</button>
+      <button id="btn-pocket-mode" class="secondary-btn" disabled>🔒 進入黑屏口袋防誤觸模式</button>
+    </section>
+
+    <!-- Phone Metronome Card -->
+    <section class="metronome-card">
+      <div class="metronome-top">
+        <div>
+          <div class="metronome-title">🎵 手機節拍器（領跑配速）</div>
+          <div class="metronome-sub">聲音直接由手機／耳機發出，不佔電腦負載</div>
+        </div>
+        <button id="btn-phone-beat" class="beat-toggle-btn">🔕 關閉</button>
+      </div>
+      <div class="metronome-controls">
+        <button id="btn-phone-spm-minus" class="spm-step-btn">−5</button>
+        <div class="spm-target-display">
+          <span id="phone-target-spm">150</span>
+          <small>SPM</small>
+        </div>
+        <button id="btn-phone-spm-plus" class="spm-step-btn">+5</button>
+      </div>
+      <div class="sound-style-row" id="sound-style-row">
+        <button type="button" class="sound-style-btn active" data-style="woodblock">🪵 木魚聲</button>
+        <button type="button" class="sound-style-btn" data-style="mechanical">⏱️ 機械節拍器</button>
+      </div>
+    </section>
+
+    <!-- Calibration & Settings -->
+    <section class="music-remote-card">
+      <div class="music-remote-header">
+        <span>🎵 電視音樂遙控</span>
+        <span id="phone-music-state" class="music-remote-badge">開啟</span>
+      </div>
+      <div class="music-remote-row">
+        <button id="btn-phone-music-prev" class="chip-btn">⏮ 上一首</button>
+        <button id="btn-phone-music-toggle" class="chip-btn active">🎵 音樂開</button>
+        <button id="btn-phone-music-next" class="chip-btn">⏭ 下一首</button>
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <div class="setting-row">
+        <label for="sensitivity-select">感測靈敏度</label>
+        <select id="sensitivity-select">
+          <option value="high">高靈敏（輕走／拿手上）</option>
+          <option value="medium" selected>標準（放口袋慢跑）</option>
+          <option value="low">低靈敏（防誤觸）</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <label for="stride-range">步幅設定：<strong id="stride-val">0.72 m</strong></label>
+        <input id="stride-range" type="range" min="0.50" max="1.10" step="0.02" value="0.72" />
+      </div>
+
+      <div class="setting-row">
+        <label for="weight-range">體重設定（計算卡路里）：<strong id="weight-val">65 kg</strong></label>
+        <input id="weight-range" type="range" min="35" max="130" step="1" value="65" />
+      </div>
+
+      <div class="test-row">
+        <button id="btn-tap-step" class="chip-btn">👆 手動 +1 步</button>
+        <button id="btn-phone-sim" class="chip-btn">🧪 模擬慢跑</button>
+        <button id="btn-phone-reset" class="chip-btn danger">↺ 重置</button>
+      </div>
+
+      <button id="btn-phone-history" class="secondary-btn history-open-btn">📊 查詢每日運動紀錄</button>
+    </section>
+
+    <p id="sensor-status-msg" class="footer-note">
+      提示：小米手環可照常開啟「室內跑步」記錄心率，本頁面僅透過 iPhone 感測器同步電視速度。
+    </p>
+  </main>
+
+  <!-- Phone Run History Modal -->
+  <div id="phone-history-modal" class="phone-modal hidden">
+    <div class="phone-modal-card">
+      <div class="phone-modal-header">
+        <h2>📊 每日運動紀錄查詢</h2>
+        <button id="btn-close-phone-history" class="phone-close-btn">✕</button>
+      </div>
+
+      <div class="phone-hist-summary">
+        <div class="phone-hist-stat">
+          <span>次數</span>
+          <strong id="ph-total-runs">0 次</strong>
+        </div>
+        <div class="phone-hist-stat">
+          <span>累計距離</span>
+          <strong id="ph-total-km" class="accent">0.00 km</strong>
+        </div>
+        <div class="phone-hist-stat">
+          <span>累計時間</span>
+          <strong id="ph-total-time">00:00</strong>
+        </div>
+        <div class="phone-hist-stat">
+          <span>累計消耗</span>
+          <strong id="ph-total-kcal" class="cal">0 kcal</strong>
+        </div>
+      </div>
+
+      <div class="phone-hist-date-row">
+        <button id="btn-ph-prev-day" type="button" class="chip-btn day-step-btn" title="前一天">◀</button>
+        <input id="phone-history-date" class="phone-date-input" type="date" />
+        <button id="btn-ph-next-day" type="button" class="chip-btn day-step-btn" title="後一天">▶</button>
+        <button id="btn-ph-today" type="button" class="chip-btn">今天</button>
+        <button id="btn-ph-all" type="button" class="chip-btn">全部</button>
+      </div>
+
+      <div id="phone-history-date-chips" class="phone-date-chips"></div>
+
+      <div class="phone-hist-actions">
+        <a id="btn-ph-export-csv" class="chip-btn primary-link" href="/api/history/export.csv" download="virtual-city-run-history.csv">⬇️ 下載 CSV</a>
+        <button id="btn-refresh-phone-history" type="button" class="chip-btn">🔄 重整</button>
+      </div>
+
+      <div id="phone-history-list" class="phone-history-list"></div>
+    </div>
+  </div>
+
+  <!-- Phone Manual Record Sync Modal -->
+  <div id="phone-manual-sync-modal" class="phone-modal hidden">
+    <div class="phone-modal-card">
+      <div class="phone-modal-header">
+        <h2>📤 手動更新紀錄到電腦端</h2>
+        <button id="btn-close-manual-sync" class="phone-close-btn">✕</button>
+      </div>
+
+      <p class="manual-sync-desc">
+        已自動帶入目前運動數據（可直接確認送出，或依手環／手錶微調數值）。本場次若已手動更新，將<strong>以手動紀錄為主</strong>並覆蓋自動紀錄，不會產生重複紀錄。
+      </p>
+
+      <div class="manual-sync-grid">
+        <div class="manual-field">
+          <label for="manual-dist-km">距離 (km)</label>
+          <input id="manual-dist-km" type="number" step="0.01" min="0" inputmode="decimal" />
+        </div>
+        <div class="manual-field">
+          <label for="manual-steps">總步數</label>
+          <input id="manual-steps" type="number" step="1" min="0" inputmode="numeric" />
+        </div>
+        <div class="manual-field">
+          <label for="manual-minutes">時間（分）</label>
+          <input id="manual-minutes" type="number" step="1" min="0" inputmode="numeric" />
+        </div>
+        <div class="manual-field">
+          <label for="manual-seconds">時間（秒）</label>
+          <input id="manual-seconds" type="number" step="1" min="0" max="59" inputmode="numeric" />
+        </div>
+        <div class="manual-field manual-field-full">
+          <label for="manual-kcal">消耗熱量 (kcal)</label>
+          <input id="manual-kcal" type="number" step="0.1" min="0" inputmode="decimal" />
+        </div>
+      </div>
+
+      <div id="manual-sync-feedback" class="manual-sync-feedback hidden"></div>
+
+      <div class="manual-sync-actions">
+        <button id="btn-confirm-manual-sync" type="button" class="primary-btn">✅ 確認更新至電腦端</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pure Black Pocket Shield (OLED Power Saving + Anti-Touch) -->
+  <div id="pocket-overlay" class="pocket-overlay hidden">
+    <div class="pocket-dim-info">
+      <div class="pocket-title">口袋防誤觸模式運作中</div>
+      <div id="pocket-steps" class="pocket-steps">0 步 · 0 SPM</div>
+    </div>
+
+    <button id="btn-unlock-pocket" class="unlock-hold-btn">
+      <span>長按 2 秒解鎖</span>
+      <div id="unlock-progress" class="unlock-progress"></div>
+    </button>
+  </div>
+
+  <script type="module" src="/js/phone.js?v=12"></script>
+</body>
+</html>
